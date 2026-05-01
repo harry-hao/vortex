@@ -26,6 +26,7 @@ use vortex_error::VortexResult;
 
 use crate::ArrayRef;
 use crate::array::ArrayView;
+use crate::array::ParentRef;
 use crate::array::VTable;
 use crate::matcher::Matcher;
 
@@ -48,6 +49,16 @@ pub trait ArrayReduceRule<V: VTable>: Debug + Send + Sync + 'static {
 /// The child sees the parent's type via the associated `Parent` [`Matcher`] and can return
 /// a replacement for the parent. This enables optimizations like pushing operations through
 /// compression layers (e.g., pushing a scalar function into dictionary values).
+///
+/// # Stack-backed parents
+///
+/// Construction-side callers borrow `ArrayParts` as a [`ParentRef`] via
+/// [`ParentRef::optimize`](crate::array::ParentRef::optimize). [`Matcher::try_match_parent`]
+/// returns a stack-backed [`ArrayView`] without materializing an
+/// `Arc<ArrayInner<_>>`, so rules that consume only the typed metadata (e.g.
+/// `view.dtype()`, `view.data()`, `view.slots()`) can fire without forcing a
+/// heap allocation. Materialization only happens if the rule reaches for
+/// [`ArrayView::array`].
 pub trait ArrayParentReduceRule<V: VTable>: Debug + Send + Sync + 'static {
     /// The parent array type this rule matches against.
     type Parent: Matcher;
@@ -58,23 +69,59 @@ pub trait ArrayParentReduceRule<V: VTable>: Debug + Send + Sync + 'static {
     /// - `Ok(Some(new_array))` if the rule applied successfully
     /// - `Ok(None)` if the rule doesn't apply
     /// - `Err(e)` if an error occurred
+    ///
+    /// # Stack-backed parents
+    ///
+    /// This method receives the parent through [`Matcher::Match`]. For the blanket
+    /// `impl<V: VTable> Matcher for V`, that is an [`ArrayView`] borrowed from
+    /// the parent — no `Arc<ArrayInner<_>>` is allocated unless the rule reaches
+    /// for [`ArrayView::array`].
     fn reduce_parent(
         &self,
         array: ArrayView<'_, V>,
         parent: <Self::Parent as Matcher>::Match<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>>;
+
+    /// Attempt to rewrite the child given a [`ParentRef`].
+    ///
+    /// This is the dispatch entry point used by [`ParentRuleSet`]. The default
+    /// implementation extracts the parent's typed view via
+    /// [`Matcher::try_match_parent`] and then delegates to
+    /// [`reduce_parent`](Self::reduce_parent).
+    ///
+    /// Override this when the rule wants direct access to the [`ParentRef`] —
+    /// for example to call [`ParentRef::as_opt`] for a different encoding than
+    /// `Self::Parent`, or to inspect the parent's encoding id before paying for
+    /// the typed-view construction.
+    ///
+    /// # Stability
+    ///
+    /// **Unstable.** This is the new `ParentRef`-based dispatch entry; the signature
+    /// and contract are expected to change as more rules migrate off
+    /// [`reduce_parent`](Self::reduce_parent). Treat overrides as opt-in for now.
+    fn reduce_parent_ref(
+        &self,
+        array: ArrayView<'_, V>,
+        parent: &ParentRef<'_>,
+        child_idx: usize,
+    ) -> VortexResult<Option<ArrayRef>> {
+        let Some(parent_view) = <Self::Parent as Matcher>::try_match_parent(parent) else {
+            return Ok(None);
+        };
+        self.reduce_parent(array, parent_view, child_idx)
+    }
 }
 
 /// Type-erased version of [`ArrayParentReduceRule`] used for dynamic dispatch within
 /// [`ParentRuleSet`].
 pub trait DynArrayParentReduceRule<V: VTable>: Debug + Send + Sync {
-    fn matches(&self, parent: &ArrayRef) -> bool;
+    fn matches(&self, parent: &ParentRef<'_>) -> bool;
 
     fn reduce_parent(
         &self,
         array: ArrayView<'_, V>,
-        parent: &ArrayRef,
+        parent: &ParentRef<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>>;
 }
@@ -98,20 +145,17 @@ impl<V: VTable, R: ArrayParentReduceRule<V>> Debug for ParentReduceRuleAdapter<V
 impl<V: VTable, K: ArrayParentReduceRule<V>> DynArrayParentReduceRule<V>
     for ParentReduceRuleAdapter<V, K>
 {
-    fn matches(&self, parent: &ArrayRef) -> bool {
-        K::Parent::matches(parent)
+    fn matches(&self, parent: &ParentRef<'_>) -> bool {
+        K::Parent::matches_parent(parent)
     }
 
     fn reduce_parent(
         &self,
         child: ArrayView<'_, V>,
-        parent: &ArrayRef,
+        parent: &ParentRef<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>> {
-        let Some(parent_view) = K::Parent::try_match(parent) else {
-            return Ok(None);
-        };
-        self.rule.reduce_parent(child, parent_view, child_idx)
+        self.rule.reduce_parent_ref(child, parent, child_idx)
     }
 }
 
@@ -171,7 +215,7 @@ impl<V: VTable> ParentRuleSet<V> {
     pub fn evaluate(
         &self,
         child: ArrayView<'_, V>,
-        parent: &ArrayRef,
+        parent: &ParentRef<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>> {
         for rule in self.rules.iter() {

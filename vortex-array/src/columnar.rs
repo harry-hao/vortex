@@ -12,6 +12,7 @@ use crate::Executable;
 use crate::ExecutionCtx;
 use crate::IntoArray;
 use crate::array::ArrayView;
+use crate::array::ParentRef;
 use crate::arrays::Constant;
 use crate::arrays::ConstantArray;
 use crate::dtype::DType;
@@ -93,11 +94,32 @@ pub struct AnyColumnar;
 impl Matcher for AnyColumnar {
     type Match<'a> = ColumnarView<'a>;
 
+    /// Fast encoding-id check that skips [`ParentRef`] construction. Mirror of
+    /// [`AnyCanonical::matches`](crate::AnyCanonical::matches) for the same reason.
+    #[inline]
+    fn matches(array: &ArrayRef) -> bool {
+        array.is::<Constant>() || AnyCanonical::matches(array)
+    }
+
+    /// Direct heap-array downcasts; skips the [`ParentRef`] construction that the
+    /// default [`Self::try_match`] would otherwise do.
     fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
         if let Some(constant) = array.as_opt::<Constant>() {
             Some(ColumnarView::Constant(constant))
         } else {
-            array.as_opt::<AnyCanonical>().map(ColumnarView::Canonical)
+            AnyCanonical::try_match(array).map(ColumnarView::Canonical)
+        }
+    }
+
+    fn matches_parent(parent: &ParentRef<'_>) -> bool {
+        Constant::matches_parent(parent) || AnyCanonical::matches_parent(parent)
+    }
+
+    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        if let Some(constant) = parent.as_opt::<Constant>() {
+            Some(ColumnarView::Constant(constant))
+        } else {
+            AnyCanonical::try_match_parent(parent).map(ColumnarView::Canonical)
         }
     }
 }

@@ -18,6 +18,7 @@ use crate::Executable;
 use crate::ExecutionCtx;
 use crate::IntoArray;
 use crate::array::ArrayView;
+use crate::array::ParentRef;
 use crate::array::child_to_validity;
 use crate::arrays::Bool;
 use crate::arrays::BoolArray;
@@ -1055,6 +1056,11 @@ pub struct AnyCanonical;
 impl Matcher for AnyCanonical {
     type Match<'a> = CanonicalView<'a>;
 
+    /// Fast encoding-id check that skips [`ParentRef`] construction. This is the
+    /// hot path for [`ArrayRef::is_canonical`](crate::ArrayRef::is_canonical), so
+    /// each canonical encoding is checked via the cheap `ArrayRef::is::<V>()`
+    /// direct downcast.
+    #[inline]
     fn matches(array: &ArrayRef) -> bool {
         array.is::<Null>()
             || array.is::<Bool>()
@@ -1068,6 +1074,8 @@ impl Matcher for AnyCanonical {
             || array.is::<Extension>()
     }
 
+    /// Direct heap-array downcasts; mirrors [`Self::try_match_parent`] but skips
+    /// the [`ParentRef`] construction that would otherwise wrap each call.
     fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
         if let Some(a) = array.as_opt::<Null>() {
             Some(CanonicalView::Null(a))
@@ -1089,6 +1097,43 @@ impl Matcher for AnyCanonical {
             Some(CanonicalView::Variant(a))
         } else {
             array.as_opt::<Extension>().map(CanonicalView::Extension)
+        }
+    }
+
+    fn matches_parent(parent: &ParentRef<'_>) -> bool {
+        Null::matches_parent(parent)
+            || Bool::matches_parent(parent)
+            || Primitive::matches_parent(parent)
+            || Decimal::matches_parent(parent)
+            || Struct::matches_parent(parent)
+            || ListView::matches_parent(parent)
+            || FixedSizeList::matches_parent(parent)
+            || VarBinView::matches_parent(parent)
+            || Variant::matches_parent(parent)
+            || Extension::matches_parent(parent)
+    }
+
+    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        if let Some(a) = parent.as_opt::<Null>() {
+            Some(CanonicalView::Null(a))
+        } else if let Some(a) = parent.as_opt::<Bool>() {
+            Some(CanonicalView::Bool(a))
+        } else if let Some(a) = parent.as_opt::<Primitive>() {
+            Some(CanonicalView::Primitive(a))
+        } else if let Some(a) = parent.as_opt::<Decimal>() {
+            Some(CanonicalView::Decimal(a))
+        } else if let Some(a) = parent.as_opt::<Struct>() {
+            Some(CanonicalView::Struct(a))
+        } else if let Some(a) = parent.as_opt::<ListView>() {
+            Some(CanonicalView::List(a))
+        } else if let Some(a) = parent.as_opt::<FixedSizeList>() {
+            Some(CanonicalView::FixedSizeList(a))
+        } else if let Some(a) = parent.as_opt::<VarBinView>() {
+            Some(CanonicalView::VarBinView(a))
+        } else if let Some(a) = parent.as_opt::<Variant>() {
+            Some(CanonicalView::Variant(a))
+        } else {
+            parent.as_opt::<Extension>().map(CanonicalView::Extension)
         }
     }
 }
