@@ -149,7 +149,7 @@ impl PruningState {
                     let mut ctx = session.create_execution_ctx();
                     let zones_array = zones_eval.await?.execute::<StructArray>(&mut ctx)?;
                     // SAFETY: zoned layout validation ensures the zones child matches the expected
-                    // stats-table schema for `present_stats`.
+                    // stats-table schema for the layout's aggregate descriptors.
                     Ok(unsafe { ZoneMap::new_unchecked(dtype, zones_array, zone_len, row_count) })
                 }
                 .map_err(Arc::new)
