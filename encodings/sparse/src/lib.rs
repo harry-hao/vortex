@@ -23,6 +23,10 @@ use vortex_array::ExecutionCtx;
 use vortex_array::ExecutionResult;
 use vortex_array::IntoArray;
 use vortex_array::Precision;
+use vortex_array::aggregate_fn::AggregateFnVTable;
+use vortex_array::aggregate_fn::fns::uncompressed_size_in_bytes::FixedWidthUncompressedSizeInBytesKernel;
+use vortex_array::aggregate_fn::fns::uncompressed_size_in_bytes::UncompressedSizeInBytes;
+use vortex_array::aggregate_fn::session::AggregateFnSessionExt;
 use vortex_array::arrays::BoolArray;
 use vortex_array::arrays::ConstantArray;
 use vortex_array::arrays::Primitive;
@@ -42,6 +46,7 @@ use vortex_array::scalar::Scalar;
 use vortex_array::scalar::ScalarValue;
 use vortex_array::scalar_fn::fns::operators::Operator;
 use vortex_array::serde::ArrayChildren;
+use vortex_array::session::ArraySessionExt;
 use vortex_array::validity::Validity;
 use vortex_array::vtable::VTable;
 use vortex_array::vtable::ValidityVTable;
@@ -67,6 +72,16 @@ mod kernel;
 mod ops;
 mod rules;
 mod slice;
+
+/// Initialize Sparse encoding in the given session.
+pub fn initialize(session: &VortexSession) {
+    session.arrays().register(Sparse);
+    session.aggregate_fns().register_aggregate_kernel(
+        Sparse.id(),
+        Some(UncompressedSizeInBytes.id()),
+        &FixedWidthUncompressedSizeInBytesKernel,
+    );
+}
 
 /// A [`Sparse`]-encoded Vortex array.
 pub type SparseArray = Array<Sparse>;

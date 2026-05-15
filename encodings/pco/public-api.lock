@@ -164,4 +164,6 @@ pub fn vortex_pco::PcoPageInfo::clear(&mut self)
 
 pub fn vortex_pco::PcoPageInfo::encoded_len(&self) -> usize
 
+pub fn vortex_pco::initialize(&vortex_session::VortexSession)
+
 pub type vortex_pco::PcoArray = vortex_array::array::typed::Array<vortex_pco::Pco>

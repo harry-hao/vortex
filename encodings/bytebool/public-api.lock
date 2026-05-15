@@ -120,4 +120,6 @@ impl<T: vortex_array::array::typed::TypedArrayRef<vortex_bytebool::ByteBool>> vo
 
 pub fn T::validity(&self) -> vortex_array::validity::Validity
 
+pub fn vortex_bytebool::initialize(&vortex_session::VortexSession)
+
 pub type vortex_bytebool::ByteBoolArray = vortex_array::array::typed::Array<vortex_bytebool::ByteBool>
