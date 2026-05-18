@@ -230,7 +230,7 @@ impl<'a> ParentRef<'a> {
     pub(crate) fn is_encoding<V: VTable>(&self) -> bool {
         match self.data {
             ParentData::Heap { data, .. } => data.is::<ArrayData<V>>(),
-            ParentData::Parts { vtable, .. } => return vtable.is::<V>(),
+            ParentData::Parts { vtable, .. } => vtable.is::<V>(),
         }
     }
 
