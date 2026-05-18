@@ -10,11 +10,9 @@ use crate::Canonical;
 use crate::ExecutionCtx;
 use crate::IntoArray;
 use crate::array::ArrayView;
-use crate::array::ParentRef;
 use crate::array::VTable;
 use crate::arrays::ConstantArray;
 use crate::arrays::dict::DictArraySlotsExt;
-use crate::arrays::dict::DictSlotsView;
 use crate::expr::stats::Precision;
 use crate::expr::stats::Stat;
 use crate::expr::stats::StatsProvider;
@@ -105,30 +103,6 @@ where
         let result = <V as TakeReduce>::take(array, parent.codes())?;
         if let Some(taken) = &result {
             propagate_take_stats(array.array(), taken, parent.codes())?;
-        }
-        Ok(result)
-    }
-
-    fn reduce_parent_ref(
-        &self,
-        array: ArrayView<'_, V>,
-        parent: &ParentRef<'_>,
-        child_idx: usize,
-    ) -> VortexResult<Option<ArrayRef>> {
-        // Only handle the values child (index 1), not the codes child (index 0).
-        if child_idx != 1 {
-            return Ok(None);
-        }
-        let Some(parent) = parent.as_opt::<Dict>() else {
-            return Ok(None);
-        };
-        let codes = DictSlotsView::from_slots(parent.slots()).codes;
-        if let Some(result) = precondition::<V>(array, codes) {
-            return Ok(Some(result));
-        }
-        let result = <V as TakeReduce>::take(array, codes)?;
-        if let Some(taken) = &result {
-            propagate_take_stats(array.array(), taken, codes)?;
         }
         Ok(result)
     }

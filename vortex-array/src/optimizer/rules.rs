@@ -72,7 +72,7 @@ pub trait ArrayParentReduceRule<V: VTable>: Debug + Send + Sync + 'static {
     ///
     /// # Stack-backed parents
     ///
-    /// This method receives the parent through [`Matcher::Match`]. For the blanket
+    /// The parent is received through [`Matcher::Match`]. For the blanket
     /// `impl<V: VTable> Matcher for V`, that is an [`ArrayView`] borrowed from
     /// the parent — no `Arc<ArrayInner<_>>` is allocated unless the rule reaches
     /// for [`ArrayView::array`].
@@ -82,35 +82,6 @@ pub trait ArrayParentReduceRule<V: VTable>: Debug + Send + Sync + 'static {
         parent: <Self::Parent as Matcher>::Match<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>>;
-
-    /// Attempt to rewrite the child given a [`ParentRef`].
-    ///
-    /// This is the dispatch entry point used by [`ParentRuleSet`]. The default
-    /// implementation extracts the parent's typed view via
-    /// [`Matcher::try_match_parent`] and then delegates to
-    /// [`reduce_parent`](Self::reduce_parent).
-    ///
-    /// Override this when the rule wants direct access to the [`ParentRef`] —
-    /// for example to call [`ParentRef::as_opt`] for a different encoding than
-    /// `Self::Parent`, or to inspect the parent's encoding id before paying for
-    /// the typed-view construction.
-    ///
-    /// # Stability
-    ///
-    /// **Unstable.** This is the new `ParentRef`-based dispatch entry; the signature
-    /// and contract are expected to change as more rules migrate off
-    /// [`reduce_parent`](Self::reduce_parent). Treat overrides as opt-in for now.
-    fn reduce_parent_ref(
-        &self,
-        array: ArrayView<'_, V>,
-        parent: &ParentRef<'_>,
-        child_idx: usize,
-    ) -> VortexResult<Option<ArrayRef>> {
-        let Some(parent_view) = <Self::Parent as Matcher>::try_match_parent(parent) else {
-            return Ok(None);
-        };
-        self.reduce_parent(array, parent_view, child_idx)
-    }
 }
 
 /// Type-erased version of [`ArrayParentReduceRule`] used for dynamic dispatch within
@@ -155,7 +126,10 @@ impl<V: VTable, K: ArrayParentReduceRule<V>> DynArrayParentReduceRule<V>
         parent: &ParentRef<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>> {
-        self.rule.reduce_parent_ref(child, parent, child_idx)
+        let Some(parent_view) = <K::Parent as Matcher>::try_match_parent(parent) else {
+            return Ok(None);
+        };
+        self.rule.reduce_parent(child, parent_view, child_idx)
     }
 }
 

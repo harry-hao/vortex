@@ -16,7 +16,6 @@ use crate::Canonical;
 use crate::ExecutionCtx;
 use crate::IntoArray;
 use crate::array::ArrayView;
-use crate::array::ParentRef;
 use crate::array::VTable;
 use crate::arrays::Filter;
 use crate::kernel::ExecuteParentKernel;
@@ -95,22 +94,6 @@ where
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>> {
         assert_eq!(child_idx, 0);
-        if let Some(result) = precondition::<V>(array, parent.filter_mask()) {
-            return Ok(Some(result));
-        }
-        <V as FilterReduce>::filter(array, parent.filter_mask())
-    }
-
-    fn reduce_parent_ref(
-        &self,
-        array: ArrayView<'_, V>,
-        parent: &ParentRef<'_>,
-        child_idx: usize,
-    ) -> VortexResult<Option<ArrayRef>> {
-        assert_eq!(child_idx, 0);
-        let Some(parent) = parent.as_opt::<Filter>() else {
-            return Ok(None);
-        };
         if let Some(result) = precondition::<V>(array, parent.filter_mask()) {
             return Ok(Some(result));
         }
