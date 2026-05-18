@@ -228,7 +228,8 @@ impl ArrayRef {
             return Ok(Canonical::empty(self.dtype()).into_array());
         }
 
-        let sliced = SliceArray::try_new_parts(self.clone(), range)?.optimize()?;
+        let sliced = SliceArray::try_new_parts(self.clone(), range)?;
+        let sliced = ParentRef::from_parts(&sliced).optimize()?;
 
         // Propagate some stats from the original array to the sliced array.
         if !sliced.is::<Constant>() {

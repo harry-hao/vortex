@@ -159,13 +159,21 @@ impl<'a> ParentRef<'a> {
             {
                 for plugin in plugins.as_ref() {
                     if let Some(reduced) = plugin(child, self, slot_idx)? {
-                        return cascade(reduced, session).map(Some);
+                        return match session {
+                            Some(s) => reduced.optimize_ctx(s),
+                            None => reduced.optimize(),
+                        }
+                        .map(Some);
                     }
                 }
             }
 
             if let Some(reduced) = child.reduce_parent(self, slot_idx)? {
-                return cascade(reduced, session).map(Some);
+                return match session {
+                    Some(s) => reduced.optimize_ctx(s),
+                    None => reduced.optimize(),
+                }
+                .map(Some);
             }
         }
 
@@ -313,14 +321,6 @@ impl ArrayBacking for ParentRef<'_> {
                 .cache
                 .get_or_init(|| materialize(vtable, data, self.dtype, self.len, self.slots)),
         }
-    }
-}
-
-#[inline]
-fn cascade(reduced: ArrayRef, session: Option<&VortexSession>) -> VortexResult<ArrayRef> {
-    match session {
-        Some(s) => reduced.optimize_ctx(s),
-        None => reduced.optimize(),
     }
 }
 

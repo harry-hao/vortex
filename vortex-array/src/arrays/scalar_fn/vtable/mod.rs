@@ -10,6 +10,7 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 
 use itertools::Itertools;
+use vortex_error::VortexExpect;
 use vortex_error::VortexResult;
 use vortex_error::vortex_bail;
 use vortex_error::vortex_ensure;
@@ -207,16 +208,8 @@ pub struct AnyScalarFn;
 impl Matcher for AnyScalarFn {
     type Match<'a> = ArrayView<'a, ScalarFn>;
 
-    fn matches(array: &ArrayRef) -> bool {
-        ScalarFn::matches(array)
-    }
-
     fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
         array.as_typed::<ScalarFn>()
-    }
-
-    fn matches_parent(parent: &ParentRef<'_>) -> bool {
-        ScalarFn::matches_parent(parent)
     }
 
     fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
@@ -228,55 +221,103 @@ impl Matcher for AnyScalarFn {
 #[derive(Debug, Default)]
 pub struct ExactScalarFn<F: scalar_fn::ScalarFnVTable>(PhantomData<F>);
 
-impl<F: scalar_fn::ScalarFnVTable> Matcher for ExactScalarFn<F> {
-    type Match<'a> = ScalarFnArrayView<'a, F>;
-
-    fn matches(array: &ArrayRef) -> bool {
-        array
-            .as_typed::<ScalarFn>()
-            .is_some_and(|view| view.scalar_fn().is::<F>())
-    }
-
-    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
-        let scalar_fn_array = array.as_typed::<ScalarFn>()?;
-        let scalar_fn_data = scalar_fn_array.data();
-        let scalar_fn = scalar_fn_data.scalar_fn().downcast_ref::<F>()?;
+impl<F: scalar_fn::ScalarFnVTable> ExactScalarFn<F> {
+    /// Promote an [`ArrayView<'_, ScalarFn>`] to a [`ScalarFnArrayView<'_, F>`] if the
+    /// inner scalar function is `F`.
+    ///
+    /// Shared by [`Matcher::try_match`] and [`Matcher::try_match_parent`]: both paths
+    /// produce an `ArrayView<'_, ScalarFn>` first and then go through this helper.
+    #[inline]
+    fn from_view(view: ArrayView<'_, ScalarFn>) -> Option<ScalarFnArrayView<'_, F>> {
+        let scalar_fn = view.data().scalar_fn().downcast_ref::<F>()?;
         Some(ScalarFnArrayView {
-            array: scalar_fn_array.array(),
-            vtable: scalar_fn.vtable(),
-            options: scalar_fn.options(),
-        })
-    }
-
-    fn matches_parent(parent: &ParentRef<'_>) -> bool {
-        parent
-            .typed_data::<ScalarFn>()
-            .is_some_and(|data| data.scalar_fn().is::<F>())
-    }
-
-    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
-        let scalar_fn_array = parent.as_opt::<ScalarFn>()?;
-        let scalar_fn_data = scalar_fn_array.data();
-        let scalar_fn = scalar_fn_data.scalar_fn().downcast_ref::<F>()?;
-        Some(ScalarFnArrayView {
-            array: scalar_fn_array.array(),
+            view,
             vtable: scalar_fn.vtable(),
             options: scalar_fn.options(),
         })
     }
 }
 
+impl<F: scalar_fn::ScalarFnVTable> Matcher for ExactScalarFn<F> {
+    type Match<'a> = ScalarFnArrayView<'a, F>;
+
+    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
+        Self::from_view(array.as_typed::<ScalarFn>()?)
+    }
+
+    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        Self::from_view(parent.as_opt::<ScalarFn>()?)
+    }
+}
+
+/// A typed view over a [`ScalarFn`] array exposing the concrete `F`-typed `vtable`
+/// and `options`.
+///
+/// Wraps an [`ArrayView<'_, ScalarFn>`] so all metadata accessors (`dtype`, `len`,
+/// `slots`, `encoding_id`) and the cold `array()` materialization go through the
+/// same flat-field / [`ArrayBacking`](crate::array::ArrayBacking) path as
+/// [`ArrayView`] — stack-backed parents stay on the stack until a consumer reaches
+/// for the underlying [`ArrayRef`].
 pub struct ScalarFnArrayView<'a, F: scalar_fn::ScalarFnVTable> {
-    array: &'a ArrayRef,
+    view: ArrayView<'a, ScalarFn>,
     pub vtable: &'a F,
     pub options: &'a F::Options,
 }
 
-impl<F: scalar_fn::ScalarFnVTable> Deref for ScalarFnArrayView<'_, F> {
-    type Target = ArrayRef;
+impl<'a, F: scalar_fn::ScalarFnVTable> ScalarFnArrayView<'a, F> {
+    /// Returns the underlying [`ScalarFn`]-typed array view.
+    #[inline]
+    pub fn view(&self) -> ArrayView<'a, ScalarFn> {
+        self.view
+    }
 
-    fn deref(&self) -> &Self::Target {
-        self.array
+    /// Returns the child array at the given slot.
+    ///
+    /// Reads from `slots()` directly without forcing stack-backed parents to
+    /// materialize.
+    pub fn child_at(&self, idx: usize) -> &'a ArrayRef {
+        self.view.slots()[idx]
+            .as_ref()
+            .vortex_expect("ScalarFnArray child slot")
+    }
+
+    /// Alias for [`Self::child_at`].
+    #[inline]
+    pub fn get_child(&self, idx: usize) -> &'a ArrayRef {
+        self.child_at(idx)
+    }
+
+    /// Returns the number of child slots.
+    #[inline]
+    pub fn child_count(&self) -> usize {
+        self.view.slots().len()
+    }
+
+    /// Iterates over the array's children.
+    pub fn iter_children(&self) -> impl Iterator<Item = &'a ArrayRef> + '_ {
+        (0..self.child_count()).map(|idx| self.child_at(idx))
+    }
+
+    /// Collects the children into a `Vec` of cloned `ArrayRef`s.
+    pub fn children(&self) -> Vec<ArrayRef> {
+        self.iter_children().cloned().collect()
+    }
+}
+
+impl<F: scalar_fn::ScalarFnVTable> Copy for ScalarFnArrayView<'_, F> {}
+
+impl<F: scalar_fn::ScalarFnVTable> Clone for ScalarFnArrayView<'_, F> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<'a, F: scalar_fn::ScalarFnVTable> Deref for ScalarFnArrayView<'a, F> {
+    type Target = ArrayView<'a, ScalarFn>;
+
+    #[inline]
+    fn deref(&self) -> &ArrayView<'a, ScalarFn> {
+        &self.view
     }
 }
 
