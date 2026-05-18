@@ -990,9 +990,21 @@ pub mod vortex_layout::scan::multi
 
 pub enum vortex_layout::scan::multi::MultiLayoutChild
 
-pub vortex_layout::scan::multi::MultiLayoutChild::Deferred(alloc::sync::Arc<dyn vortex_layout::scan::multi::LayoutReaderFactory>)
+pub vortex_layout::scan::multi::MultiLayoutChild::Deferred
 
-pub vortex_layout::scan::multi::MultiLayoutChild::Opened(vortex_layout::LayoutReaderRef)
+pub vortex_layout::scan::multi::MultiLayoutChild::Deferred::byte_size: core::option::Option<u64>
+
+pub vortex_layout::scan::multi::MultiLayoutChild::Deferred::factory: alloc::sync::Arc<dyn vortex_layout::scan::multi::LayoutReaderFactory>
+
+pub vortex_layout::scan::multi::MultiLayoutChild::Opened
+
+pub vortex_layout::scan::multi::MultiLayoutChild::Opened::byte_size: core::option::Option<u64>
+
+pub vortex_layout::scan::multi::MultiLayoutChild::Opened::reader: vortex_layout::LayoutReaderRef
+
+impl vortex_layout::scan::multi::MultiLayoutChild
+
+pub fn vortex_layout::scan::multi::MultiLayoutChild::byte_size(&self) -> core::option::Option<u64>
 
 pub struct vortex_layout::scan::multi::MultiLayoutDataSource
 
@@ -1000,13 +1012,15 @@ impl vortex_layout::scan::multi::MultiLayoutDataSource
 
 pub fn vortex_layout::scan::multi::MultiLayoutDataSource::children(&self) -> &alloc::vec::Vec<vortex_layout::scan::multi::MultiLayoutChild>
 
-pub fn vortex_layout::scan::multi::MultiLayoutDataSource::new_deferred(vortex_array::dtype::DType, alloc::vec::Vec<alloc::sync::Arc<dyn vortex_layout::scan::multi::LayoutReaderFactory>>, &vortex_session::VortexSession) -> Self
+pub fn vortex_layout::scan::multi::MultiLayoutDataSource::new_deferred(vortex_array::dtype::DType, alloc::vec::Vec<alloc::sync::Arc<dyn vortex_layout::scan::multi::LayoutReaderFactory>>, alloc::vec::Vec<core::option::Option<u64>>, &vortex_session::VortexSession) -> Self
 
-pub fn vortex_layout::scan::multi::MultiLayoutDataSource::new_with_first(vortex_layout::LayoutReaderRef, alloc::vec::Vec<alloc::sync::Arc<dyn vortex_layout::scan::multi::LayoutReaderFactory>>, &vortex_session::VortexSession) -> Self
+pub fn vortex_layout::scan::multi::MultiLayoutDataSource::new_with_first(vortex_layout::LayoutReaderRef, alloc::vec::Vec<alloc::sync::Arc<dyn vortex_layout::scan::multi::LayoutReaderFactory>>, alloc::vec::Vec<core::option::Option<u64>>, &vortex_session::VortexSession) -> Self
 
 pub fn vortex_layout::scan::multi::MultiLayoutDataSource::with_concurrency(self, usize) -> Self
 
 impl vortex_scan::DataSource for vortex_layout::scan::multi::MultiLayoutDataSource
+
+pub fn vortex_layout::scan::multi::MultiLayoutDataSource::byte_size(&self) -> core::option::Option<vortex_array::expr::stats::precision::Precision<u64>>
 
 pub fn vortex_layout::scan::multi::MultiLayoutDataSource::deserialize_partition(&self, &[u8], &vortex_session::VortexSession) -> vortex_error::VortexResult<vortex_scan::PartitionRef>
 

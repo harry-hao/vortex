@@ -19,13 +19,15 @@ import org.apache.spark.sql.types.StructType;
 /** Spark V2 {@link ScanBuilder} for table scans over Vortex files. */
 public final class VortexScanBuilder implements ScanBuilder, SupportsPushDownRequiredColumns {
     private final ImmutableList.Builder<String> paths;
-    private final List<Column> columns;
+    private final List<Column> tableColumns;
+    private final List<Column> readColumns;
     private final Map<String, String> formatOptions;
 
     /** Creates a new VortexScanBuilder with empty paths and columns. */
     public VortexScanBuilder(Map<String, String> formatOptions) {
         this.paths = ImmutableList.builder();
-        this.columns = new ArrayList<>();
+        this.tableColumns = new ArrayList<>();
+        this.readColumns = new ArrayList<>();
         this.formatOptions = Map.copyOf(formatOptions);
     }
 
@@ -47,7 +49,8 @@ public final class VortexScanBuilder implements ScanBuilder, SupportsPushDownReq
      * @return this builder for method chaining
      */
     public VortexScanBuilder addColumn(Column column) {
-        this.columns.add(column);
+        this.tableColumns.add(column);
+        this.readColumns.add(column);
         return this;
     }
 
@@ -70,7 +73,7 @@ public final class VortexScanBuilder implements ScanBuilder, SupportsPushDownReq
      */
     public VortexScanBuilder addAllColumns(Iterable<Column> columns) {
         for (Column column : columns) {
-            this.columns.add(column);
+            addColumn(column);
         }
         return this;
     }
@@ -89,7 +92,7 @@ public final class VortexScanBuilder implements ScanBuilder, SupportsPushDownReq
         // Allow empty columns for operations like count() that don't need actual column data
         // If no columns are specified, we'll read the minimal schema needed
 
-        return new VortexScan(paths, List.copyOf(this.columns), this.formatOptions);
+        return new VortexScan(paths, List.copyOf(this.tableColumns), List.copyOf(this.readColumns), this.formatOptions);
     }
 
     /**
@@ -103,9 +106,9 @@ public final class VortexScanBuilder implements ScanBuilder, SupportsPushDownReq
     @Override
     public void pruneColumns(StructType requiredSchema) {
         // TODO(aduffy): support deeply nested schema prunes
-        columns.clear();
+        readColumns.clear();
         for (StructField field : requiredSchema.fields()) {
-            columns.add(Column.create(field.name(), field.dataType()));
+            readColumns.add(Column.create(field.name(), field.dataType()));
         }
     }
 }

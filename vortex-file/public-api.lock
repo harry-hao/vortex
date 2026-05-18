@@ -12,6 +12,8 @@ pub fn vortex_file::multi::MultiFileDataSource::new(vortex_session::VortexSessio
 
 pub fn vortex_file::multi::MultiFileDataSource::with_glob(self, impl core::convert::Into<alloc::string::String>, core::option::Option<vortex_io::filesystem::FileSystemRef>) -> Self
 
+pub fn vortex_file::multi::MultiFileDataSource::with_listing(self, vortex_io::filesystem::FileListing, vortex_io::filesystem::FileSystemRef) -> Self
+
 pub fn vortex_file::multi::MultiFileDataSource::with_open_options(self, impl core::ops::function::Fn(vortex_file::VortexOpenOptions) -> vortex_file::VortexOpenOptions + core::marker::Send + core::marker::Sync + 'static) -> Self
 
 pub mod vortex_file::segments
