@@ -24154,8 +24154,6 @@ pub fn vortex_array::ParentRef<'a>::len(&self) -> usize
 
 pub fn vortex_array::ParentRef<'a>::optimize(self) -> vortex_error::VortexResult<vortex_array::ArrayRef>
 
-pub fn vortex_array::ParentRef<'a>::optimize_ctx(self, &vortex_session::VortexSession) -> vortex_error::VortexResult<vortex_array::ArrayRef>
-
 pub fn vortex_array::ParentRef<'a>::slots(&self) -> &'a [core::option::Option<vortex_array::ArrayRef>]
 
 impl core::fmt::Debug for vortex_array::ParentRef<'_>
