@@ -20608,6 +20608,8 @@ impl vortex_array::ArrayHash for vortex_array::validity::Validity
 
 pub fn vortex_array::validity::Validity::array_hash<H: core::hash::Hasher>(&self, &mut H, vortex_array::Precision)
 
+pub fn vortex_array::validity::validity_uncompressed_size_in_bytes(vortex_mask::Mask) -> vortex_error::VortexResult<u64>
+
 pub mod vortex_array::variants
 
 pub struct vortex_array::variants::BinaryTyped<'a>(_)
