@@ -1101,16 +1101,16 @@ impl Matcher for AnyCanonical {
     }
 
     fn matches(parent: &ParentRef<'_>) -> bool {
-        Null::matches(parent)
-            || Bool::matches(parent)
-            || Primitive::matches(parent)
-            || Decimal::matches(parent)
-            || Struct::matches(parent)
-            || ListView::matches(parent)
-            || FixedSizeList::matches(parent)
-            || VarBinView::matches(parent)
-            || Variant::matches(parent)
-            || Extension::matches(parent)
+        parent.is::<Null>()
+            || parent.is::<Bool>()
+            || parent.is::<Primitive>()
+            || parent.is::<Decimal>()
+            || parent.is::<Struct>()
+            || parent.is::<ListView>()
+            || parent.is::<FixedSizeList>()
+            || parent.is::<VarBinView>()
+            || parent.is::<Variant>()
+            || parent.is::<Extension>()
     }
 
     fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {

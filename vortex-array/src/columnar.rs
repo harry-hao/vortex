@@ -95,14 +95,14 @@ impl Matcher for AnyColumnar {
     type Match<'a> = ColumnarView<'a>;
 
     fn matches(parent: &ParentRef<'_>) -> bool {
-        Constant::matches(parent) || AnyCanonical::matches(parent)
+        parent.is::<Constant>() || parent.is::<AnyCanonical>()
     }
 
     fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
         if let Some(constant) = parent.as_opt::<Constant>() {
             Some(ColumnarView::Constant(constant))
         } else {
-            AnyCanonical::try_match(parent).map(ColumnarView::Canonical)
+            parent.as_opt::<AnyCanonical>().map(ColumnarView::Canonical)
         }
     }
 
@@ -110,7 +110,7 @@ impl Matcher for AnyColumnar {
     /// [`AnyCanonical::matches_ref`](crate::AnyCanonical::matches_ref) for the same reason.
     #[inline]
     fn matches_ref(array: &ArrayRef) -> bool {
-        array.is::<Constant>() || AnyCanonical::matches_ref(array)
+        array.is::<Constant>() || array.is::<AnyCanonical>()
     }
 
     /// Direct heap-array downcasts; skips the [`ParentRef`] construction that the
@@ -119,7 +119,7 @@ impl Matcher for AnyColumnar {
         if let Some(constant) = array.as_opt::<Constant>() {
             Some(ColumnarView::Constant(constant))
         } else {
-            AnyCanonical::try_match_ref(array).map(ColumnarView::Canonical)
+            array.as_opt::<AnyCanonical>().map(ColumnarView::Canonical)
         }
     }
 }
