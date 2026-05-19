@@ -18,7 +18,6 @@ use crate::arrays::slice::SliceReduceAdaptor;
 use crate::arrays::struct_::StructArrayExt;
 use crate::arrays::struct_::compute::cast::struct_cast_fields;
 use crate::builtins::ArrayBuiltins;
-use crate::matcher::Matcher;
 use crate::optimizer::rules::ArrayParentReduceRule;
 use crate::optimizer::rules::ParentRuleSet;
 use crate::scalar::Scalar;
@@ -42,7 +41,7 @@ pub(crate) fn struct_cast_reduce_parent(
     let Some(array) = child.as_opt::<Struct>() else {
         return Ok(None);
     };
-    let Some(parent) = ExactScalarFn::<Cast>::try_match_parent(parent) else {
+    let Some(parent) = parent.as_opt::<ExactScalarFn<Cast>>() else {
         return Ok(None);
     };
 

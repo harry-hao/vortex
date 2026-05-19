@@ -94,32 +94,32 @@ pub struct AnyColumnar;
 impl Matcher for AnyColumnar {
     type Match<'a> = ColumnarView<'a>;
 
+    fn matches(parent: &ParentRef<'_>) -> bool {
+        Constant::matches(parent) || AnyCanonical::matches(parent)
+    }
+
+    fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        if let Some(constant) = parent.as_opt::<Constant>() {
+            Some(ColumnarView::Constant(constant))
+        } else {
+            AnyCanonical::try_match(parent).map(ColumnarView::Canonical)
+        }
+    }
+
     /// Fast encoding-id check that skips [`ParentRef`] construction. Mirror of
-    /// [`AnyCanonical::matches`](crate::AnyCanonical::matches) for the same reason.
+    /// [`AnyCanonical::matches_ref`](crate::AnyCanonical::matches_ref) for the same reason.
     #[inline]
-    fn matches(array: &ArrayRef) -> bool {
-        array.is::<Constant>() || AnyCanonical::matches(array)
+    fn matches_ref(array: &ArrayRef) -> bool {
+        array.is::<Constant>() || AnyCanonical::matches_ref(array)
     }
 
     /// Direct heap-array downcasts; skips the [`ParentRef`] construction that the
     /// default [`Self::try_match`] would otherwise do.
-    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
+    fn try_match_ref(array: &ArrayRef) -> Option<Self::Match<'_>> {
         if let Some(constant) = array.as_opt::<Constant>() {
             Some(ColumnarView::Constant(constant))
         } else {
-            AnyCanonical::try_match(array).map(ColumnarView::Canonical)
-        }
-    }
-
-    fn matches_parent(parent: &ParentRef<'_>) -> bool {
-        Constant::matches_parent(parent) || AnyCanonical::matches_parent(parent)
-    }
-
-    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
-        if let Some(constant) = parent.as_opt::<Constant>() {
-            Some(ColumnarView::Constant(constant))
-        } else {
-            AnyCanonical::try_match_parent(parent).map(ColumnarView::Canonical)
+            AnyCanonical::try_match_ref(array).map(ColumnarView::Canonical)
         }
     }
 }

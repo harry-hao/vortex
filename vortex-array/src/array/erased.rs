@@ -387,7 +387,7 @@ impl ArrayRef {
 
     /// Does the array match the given matcher.
     pub fn is<M: Matcher>(&self) -> bool {
-        M::matches(self)
+        M::matches_ref(self)
     }
 
     /// Returns the array downcast by the given matcher.
@@ -397,11 +397,11 @@ impl ArrayRef {
 
     /// Returns the array downcast by the given matcher.
     ///
-    /// Routes through the heap-array entry points (`Matcher::matches` /
-    /// `Matcher::try_match`) so matchers with a cheap, direct downcast — like the
-    /// blanket `VTable` matcher — don't pay for a [`ParentRef`] construction here.
+    /// Routes through the heap-array entry points (`Matcher::matches_ref` /
+    /// `Matcher::try_match_ref`) so matchers with a cheap, direct downcast — like
+    /// the blanket `VTable` matcher — don't pay for a [`ParentRef`] construction here.
     pub fn as_opt<M: Matcher>(&self) -> Option<M::Match<'_>> {
-        M::try_match(self)
+        M::try_match_ref(self)
     }
 
     /// Returns the array downcast to the given `Array<V>` as an owned typed handle.
@@ -729,25 +729,10 @@ impl IntoArray for ArrayRef {
 impl<V: VTable> Matcher for V {
     type Match<'a> = ArrayView<'a, V>;
 
-    /// Fast encoding-id check that skips [`ParentRef`] construction. The hot
-    /// `ArrayRef::is::<V>()` path goes through here, so any extra work shows up in
-    /// downstream micro-benchmarks (`patches_lookup`, `chunk_array_builder`, ...).
-    #[inline]
-    fn matches(array: &ArrayRef) -> bool {
-        array.dyn_array().as_any().is::<ArrayData<V>>()
-    }
-
-    /// Direct downcast — same fast path as [`Matcher::matches`] but also produces
-    /// the [`ArrayView`] when it matches.
-    #[inline]
-    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
-        array.as_typed::<V>()
-    }
-
     /// Match by encoding id (no materialization). Equivalent to
-    /// [`Matcher::try_match_parent`].is_some() but avoids constructing an
+    /// [`Matcher::try_match`].is_some() but avoids constructing an
     /// [`ArrayView`] for parents that do not need one.
-    fn matches_parent(parent: &ParentRef<'_>) -> bool {
+    fn matches(parent: &ParentRef<'_>) -> bool {
         parent.is_encoding::<V>()
     }
 
@@ -756,7 +741,22 @@ impl<V: VTable> Matcher for V {
     /// The returned [`ArrayView`] is stack-backed when the parent is stack-backed,
     /// so no `Arc<ArrayInner<_>>` is allocated until a downstream consumer reaches
     /// for [`ArrayView::array`].
-    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
-        parent.as_opt::<V>()
+    fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        parent.as_view::<V>()
+    }
+
+    /// Fast encoding-id check that skips [`ParentRef`] construction. The hot
+    /// `ArrayRef::is::<V>()` path goes through here, so any extra work shows up in
+    /// downstream micro-benchmarks (`patches_lookup`, `chunk_array_builder`, ...).
+    #[inline]
+    fn matches_ref(array: &ArrayRef) -> bool {
+        array.dyn_array().as_any().is::<ArrayData<V>>()
+    }
+
+    /// Direct downcast — same fast path as [`Matcher::matches_ref`] but also produces
+    /// the [`ArrayView`] when it matches.
+    #[inline]
+    fn try_match_ref(array: &ArrayRef) -> Option<Self::Match<'_>> {
+        array.as_typed::<V>()
     }
 }

@@ -1061,7 +1061,7 @@ impl Matcher for AnyCanonical {
     /// each canonical encoding is checked via the cheap `ArrayRef::is::<V>()`
     /// direct downcast.
     #[inline]
-    fn matches(array: &ArrayRef) -> bool {
+    fn matches_ref(array: &ArrayRef) -> bool {
         array.is::<Null>()
             || array.is::<Bool>()
             || array.is::<Primitive>()
@@ -1074,9 +1074,9 @@ impl Matcher for AnyCanonical {
             || array.is::<Extension>()
     }
 
-    /// Direct heap-array downcasts; mirrors [`Self::try_match_parent`] but skips
-    /// the [`ParentRef`] construction that would otherwise wrap each call.
-    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
+    /// Direct heap-array downcasts; mirrors [`Self::try_match`] but skips the
+    /// [`ParentRef`] construction that would otherwise wrap each call.
+    fn try_match_ref(array: &ArrayRef) -> Option<Self::Match<'_>> {
         if let Some(a) = array.as_opt::<Null>() {
             Some(CanonicalView::Null(a))
         } else if let Some(a) = array.as_opt::<Bool>() {
@@ -1100,20 +1100,20 @@ impl Matcher for AnyCanonical {
         }
     }
 
-    fn matches_parent(parent: &ParentRef<'_>) -> bool {
-        Null::matches_parent(parent)
-            || Bool::matches_parent(parent)
-            || Primitive::matches_parent(parent)
-            || Decimal::matches_parent(parent)
-            || Struct::matches_parent(parent)
-            || ListView::matches_parent(parent)
-            || FixedSizeList::matches_parent(parent)
-            || VarBinView::matches_parent(parent)
-            || Variant::matches_parent(parent)
-            || Extension::matches_parent(parent)
+    fn matches(parent: &ParentRef<'_>) -> bool {
+        Null::matches(parent)
+            || Bool::matches(parent)
+            || Primitive::matches(parent)
+            || Decimal::matches(parent)
+            || Struct::matches(parent)
+            || ListView::matches(parent)
+            || FixedSizeList::matches(parent)
+            || VarBinView::matches(parent)
+            || Variant::matches(parent)
+            || Extension::matches(parent)
     }
 
-    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+    fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
         if let Some(a) = parent.as_opt::<Null>() {
             Some(CanonicalView::Null(a))
         } else if let Some(a) = parent.as_opt::<Bool>() {

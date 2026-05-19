@@ -30,6 +30,7 @@ use crate::array::ArraySlots;
 use crate::array::ArrayView;
 use crate::array::VTable;
 use crate::dtype::DType;
+use crate::matcher::Matcher;
 use crate::optimizer::ArrayOptimizer;
 use crate::optimizer::kernels::ArrayKernels;
 
@@ -258,11 +259,40 @@ impl<'a> ParentRef<'a> {
     /// stack-backed when the parent is stack-backed — no materialization happens
     /// up front. Materialization is deferred to [`ArrayView::array`], which goes
     /// through [`ArrayBacking::array_ref`] on the parent's internal cache.
-    pub fn as_opt<V: VTable>(&self) -> Option<ArrayView<'_, V>> {
+    ///
+    /// This is the low-level entry point used by the blanket `VTable` matcher
+    /// implementation. Prefer [`Self::as_opt`] for matcher-based downcasts.
+    pub fn as_view<V: VTable>(&self) -> Option<ArrayView<'_, V>> {
         let data = self.typed_data::<V>()?;
         // SAFETY: `typed_data::<V>()` returned Some, so the parent's encoding is
         // `V` and `data` is the `V::TypedArrayData` reachable through `self`.
         Some(unsafe { ArrayView::new_from_parent(self, data) })
+    }
+
+    /// Does the parent match the given matcher.
+    ///
+    /// Mirrors [`ArrayRef::is`](crate::ArrayRef::is) for the parent-side dispatch
+    /// chain. Routes through [`Matcher::matches`] so matchers that can answer with
+    /// a cheap encoding-id check don't force a downcast.
+    pub fn is<M: Matcher>(&self) -> bool {
+        M::matches(self)
+    }
+
+    /// Returns the parent downcast by the given matcher, or `None` if it doesn't match.
+    ///
+    /// Mirrors [`ArrayRef::as_opt`](crate::ArrayRef::as_opt) for the parent-side
+    /// dispatch chain. The returned `Match` borrows from `self`, so stack-backed
+    /// parents stay on the stack until a consumer reaches for
+    /// [`ArrayView::array`].
+    pub fn as_opt<M: Matcher>(&self) -> Option<M::Match<'_>> {
+        M::try_match(self)
+    }
+
+    /// Returns the parent downcast by the given matcher, panicking if it doesn't match.
+    ///
+    /// Mirrors [`ArrayRef::as_`](crate::ArrayRef::as_).
+    pub fn as_<M: Matcher>(&self) -> M::Match<'_> {
+        self.as_opt::<M>().vortex_expect("Failed to downcast")
     }
 }
 

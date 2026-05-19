@@ -4410,13 +4410,13 @@ impl vortex_array::matcher::Matcher for vortex_array::arrays::scalar_fn::AnyScal
 
 pub type vortex_array::arrays::scalar_fn::AnyScalarFn::Match<'a> = vortex_array::ArrayView<'a, vortex_array::arrays::scalar_fn::ScalarFn>
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 pub struct vortex_array::arrays::scalar_fn::ExactScalarFn<F: vortex_array::scalar_fn::ScalarFnVTable>(_)
 
@@ -4432,13 +4432,13 @@ impl<F: vortex_array::scalar_fn::ScalarFnVTable> vortex_array::matcher::Matcher 
 
 pub type vortex_array::arrays::scalar_fn::ExactScalarFn<F>::Match<'a> = vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 pub struct vortex_array::arrays::scalar_fn::ScalarFn
 
@@ -4504,11 +4504,31 @@ pub vortex_array::arrays::scalar_fn::ScalarFnArrayView::options: &'a <F as vorte
 
 pub vortex_array::arrays::scalar_fn::ScalarFnArrayView::vtable: &'a F
 
-impl<F: vortex_array::scalar_fn::ScalarFnVTable> core::ops::deref::Deref for vortex_array::arrays::scalar_fn::ScalarFnArrayView<'_, F>
+impl<'a, F: vortex_array::scalar_fn::ScalarFnVTable> vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>
 
-pub type vortex_array::arrays::scalar_fn::ScalarFnArrayView<'_, F>::Target = vortex_array::ArrayRef
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::child_at(&self, usize) -> &'a vortex_array::ArrayRef
 
-pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'_, F>::deref(&self) -> &Self::Target
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::child_count(&self) -> usize
+
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::children(&self) -> alloc::vec::Vec<vortex_array::ArrayRef>
+
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::get_child(&self, usize) -> &'a vortex_array::ArrayRef
+
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::iter_children(&self) -> impl core::iter::traits::iterator::Iterator<Item = &'a vortex_array::ArrayRef> + '_
+
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::view(&self) -> vortex_array::ArrayView<'a, vortex_array::arrays::scalar_fn::ScalarFn>
+
+impl<'a, F: vortex_array::scalar_fn::ScalarFnVTable> core::ops::deref::Deref for vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>
+
+pub type vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::Target = vortex_array::ArrayView<'a, vortex_array::arrays::scalar_fn::ScalarFn>
+
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>::deref(&self) -> &vortex_array::ArrayView<'a, vortex_array::arrays::scalar_fn::ScalarFn>
+
+impl<F: vortex_array::scalar_fn::ScalarFnVTable> core::clone::Clone for vortex_array::arrays::scalar_fn::ScalarFnArrayView<'_, F>
+
+pub fn vortex_array::arrays::scalar_fn::ScalarFnArrayView<'_, F>::clone(&self) -> Self
+
+impl<F: vortex_array::scalar_fn::ScalarFnVTable> core::marker::Copy for vortex_array::arrays::scalar_fn::ScalarFnArrayView<'_, F>
 
 pub trait vortex_array::arrays::scalar_fn::ScalarFnArrayExt: vortex_array::TypedArrayRef<vortex_array::arrays::scalar_fn::ScalarFn>
 
@@ -13836,73 +13856,73 @@ pub trait vortex_array::matcher::Matcher
 
 pub type vortex_array::matcher::Matcher::Match<'a>
 
-pub fn vortex_array::matcher::Matcher::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::matcher::Matcher::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::matcher::Matcher::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::matcher::Matcher::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::matcher::Matcher::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::matcher::Matcher::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::matcher::Matcher::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::matcher::Matcher::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 impl vortex_array::matcher::Matcher for vortex_array::AnyCanonical
 
 pub type vortex_array::AnyCanonical::Match<'a> = vortex_array::CanonicalView<'a>
 
-pub fn vortex_array::AnyCanonical::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::AnyCanonical::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::AnyCanonical::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::AnyCanonical::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::AnyCanonical::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyCanonical::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::AnyCanonical::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyCanonical::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 impl vortex_array::matcher::Matcher for vortex_array::AnyColumnar
 
 pub type vortex_array::AnyColumnar::Match<'a> = vortex_array::ColumnarView<'a>
 
-pub fn vortex_array::AnyColumnar::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::AnyColumnar::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::AnyColumnar::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::AnyColumnar::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::AnyColumnar::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyColumnar::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::AnyColumnar::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyColumnar::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 impl vortex_array::matcher::Matcher for vortex_array::arrays::scalar_fn::AnyScalarFn
 
 pub type vortex_array::arrays::scalar_fn::AnyScalarFn::Match<'a> = vortex_array::ArrayView<'a, vortex_array::arrays::scalar_fn::ScalarFn>
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::AnyScalarFn::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 impl<F: vortex_array::scalar_fn::ScalarFnVTable> vortex_array::matcher::Matcher for vortex_array::arrays::scalar_fn::ExactScalarFn<F>
 
 pub type vortex_array::arrays::scalar_fn::ExactScalarFn<F>::Match<'a> = vortex_array::arrays::scalar_fn::ScalarFnArrayView<'a, F>
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::arrays::scalar_fn::ExactScalarFn<F>::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 impl<V: vortex_array::VTable> vortex_array::matcher::Matcher for V
 
 pub type V::Match<'a> = vortex_array::ArrayView<'a, V>
 
-pub fn V::matches(&vortex_array::ArrayRef) -> bool
+pub fn V::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn V::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn V::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn V::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn V::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn V::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn V::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 pub mod vortex_array::memory
 
@@ -22958,13 +22978,13 @@ impl vortex_array::matcher::Matcher for vortex_array::AnyCanonical
 
 pub type vortex_array::AnyCanonical::Match<'a> = vortex_array::CanonicalView<'a>
 
-pub fn vortex_array::AnyCanonical::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::AnyCanonical::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::AnyCanonical::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::AnyCanonical::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::AnyCanonical::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyCanonical::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::AnyCanonical::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyCanonical::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 pub struct vortex_array::AnyColumnar
 
@@ -22972,13 +22992,13 @@ impl vortex_array::matcher::Matcher for vortex_array::AnyColumnar
 
 pub type vortex_array::AnyColumnar::Match<'a> = vortex_array::ColumnarView<'a>
 
-pub fn vortex_array::AnyColumnar::matches(&vortex_array::ArrayRef) -> bool
+pub fn vortex_array::AnyColumnar::matches(&vortex_array::ParentRef<'_>) -> bool
 
-pub fn vortex_array::AnyColumnar::matches_parent(&vortex_array::ParentRef<'_>) -> bool
+pub fn vortex_array::AnyColumnar::matches_ref(&vortex_array::ArrayRef) -> bool
 
-pub fn vortex_array::AnyColumnar::try_match(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyColumnar::try_match<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
 
-pub fn vortex_array::AnyColumnar::try_match_parent<'a>(&'a vortex_array::ParentRef<'_>) -> core::option::Option<Self::Match>
+pub fn vortex_array::AnyColumnar::try_match_ref(&vortex_array::ArrayRef) -> core::option::Option<Self::Match>
 
 pub struct vortex_array::Array<V: vortex_array::VTable>
 
@@ -24130,7 +24150,11 @@ pub struct vortex_array::ParentRef<'a>
 
 impl<'a> vortex_array::ParentRef<'a>
 
-pub fn vortex_array::ParentRef<'a>::as_opt<V: vortex_array::VTable>(&self) -> core::option::Option<vortex_array::ArrayView<'_, V>>
+pub fn vortex_array::ParentRef<'a>::as_<M: vortex_array::matcher::Matcher>(&self) -> <M as vortex_array::matcher::Matcher>::Match
+
+pub fn vortex_array::ParentRef<'a>::as_opt<M: vortex_array::matcher::Matcher>(&self) -> core::option::Option<<M as vortex_array::matcher::Matcher>::Match>
+
+pub fn vortex_array::ParentRef<'a>::as_view<V: vortex_array::VTable>(&self) -> core::option::Option<vortex_array::ArrayView<'_, V>>
 
 pub fn vortex_array::ParentRef<'a>::dtype(&self) -> &'a vortex_array::dtype::DType
 
@@ -24139,6 +24163,8 @@ pub fn vortex_array::ParentRef<'a>::encoding_id(&self) -> vortex_array::ArrayId
 pub fn vortex_array::ParentRef<'a>::from_array_ref(&'a vortex_array::ArrayRef) -> Self
 
 pub fn vortex_array::ParentRef<'a>::into_array_ref(self) -> vortex_array::ArrayRef
+
+pub fn vortex_array::ParentRef<'a>::is<M: vortex_array::matcher::Matcher>(&self) -> bool
 
 pub fn vortex_array::ParentRef<'a>::is_empty(&self) -> bool
 

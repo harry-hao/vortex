@@ -53,7 +53,7 @@ pub trait ArrayReduceRule<V: VTable>: Debug + Send + Sync + 'static {
 /// # Stack-backed parents
 ///
 /// Construction-side callers borrow `ArrayParts` as a [`ParentRef`] via
-/// [`ParentRef::optimize`](crate::array::ParentRef::optimize). [`Matcher::try_match_parent`]
+/// [`ParentRef::optimize`](crate::array::ParentRef::optimize). [`Matcher::try_match`]
 /// returns a stack-backed [`ArrayView`] without materializing an
 /// `Arc<ArrayInner<_>>`, so rules that consume only the typed metadata (e.g.
 /// `view.dtype()`, `view.data()`, `view.slots()`) can fire without forcing a
@@ -117,7 +117,7 @@ impl<V: VTable, K: ArrayParentReduceRule<V>> DynArrayParentReduceRule<V>
     for ParentReduceRuleAdapter<V, K>
 {
     fn matches(&self, parent: &ParentRef<'_>) -> bool {
-        K::Parent::matches_parent(parent)
+        parent.is::<K::Parent>()
     }
 
     fn reduce_parent(
@@ -126,7 +126,7 @@ impl<V: VTable, K: ArrayParentReduceRule<V>> DynArrayParentReduceRule<V>
         parent: &ParentRef<'_>,
         child_idx: usize,
     ) -> VortexResult<Option<ArrayRef>> {
-        let Some(parent_view) = <K::Parent as Matcher>::try_match_parent(parent) else {
+        let Some(parent_view) = parent.as_opt::<K::Parent>() else {
             return Ok(None);
         };
         self.rule.reduce_parent(child, parent_view, child_idx)

@@ -208,12 +208,12 @@ pub struct AnyScalarFn;
 impl Matcher for AnyScalarFn {
     type Match<'a> = ArrayView<'a, ScalarFn>;
 
-    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
-        array.as_typed::<ScalarFn>()
+    fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        parent.as_opt::<ScalarFn>()
     }
 
-    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
-        parent.as_opt::<ScalarFn>()
+    fn try_match_ref(array: &ArrayRef) -> Option<Self::Match<'_>> {
+        array.as_typed::<ScalarFn>()
     }
 }
 
@@ -225,7 +225,7 @@ impl<F: scalar_fn::ScalarFnVTable> ExactScalarFn<F> {
     /// Promote an [`ArrayView<'_, ScalarFn>`] to a [`ScalarFnArrayView<'_, F>`] if the
     /// inner scalar function is `F`.
     ///
-    /// Shared by [`Matcher::try_match`] and [`Matcher::try_match_parent`]: both paths
+    /// Shared by [`Matcher::try_match`] and [`Matcher::try_match_ref`]: both paths
     /// produce an `ArrayView<'_, ScalarFn>` first and then go through this helper.
     #[inline]
     fn from_view(view: ArrayView<'_, ScalarFn>) -> Option<ScalarFnArrayView<'_, F>> {
@@ -241,12 +241,12 @@ impl<F: scalar_fn::ScalarFnVTable> ExactScalarFn<F> {
 impl<F: scalar_fn::ScalarFnVTable> Matcher for ExactScalarFn<F> {
     type Match<'a> = ScalarFnArrayView<'a, F>;
 
-    fn try_match(array: &ArrayRef) -> Option<Self::Match<'_>> {
-        Self::from_view(array.as_typed::<ScalarFn>()?)
+    fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
+        Self::from_view(parent.as_opt::<ScalarFn>()?)
     }
 
-    fn try_match_parent<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
-        Self::from_view(parent.as_opt::<ScalarFn>()?)
+    fn try_match_ref(array: &ArrayRef) -> Option<Self::Match<'_>> {
+        Self::from_view(array.as_typed::<ScalarFn>()?)
     }
 }
 

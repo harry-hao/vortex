@@ -18,7 +18,6 @@ use crate::arrays::struct_::StructArrayExt;
 use crate::builtins::ArrayBuiltins;
 use crate::dtype::DType;
 use crate::dtype::StructFields;
-use crate::matcher::Matcher;
 use crate::scalar::Scalar;
 use crate::scalar_fn::fns::cast::Cast;
 
@@ -31,7 +30,7 @@ pub(crate) fn struct_cast_execute_parent(
     let Some(array) = child.as_opt::<Struct>() else {
         return Ok(None);
     };
-    let Some(parent) = ExactScalarFn::<Cast>::try_match_parent(parent) else {
+    let Some(parent) = parent.as_opt::<ExactScalarFn<Cast>>() else {
         return Ok(None);
     };
 
