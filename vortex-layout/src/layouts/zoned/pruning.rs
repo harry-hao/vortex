@@ -116,7 +116,7 @@ impl PruningState {
         self.pruning_predicates
             .entry(expr.clone())
             .or_default()
-            .get_or_init(move || match expr.falsify(&self.session) {
+            .get_or_init(move || match expr.falsify(&self.dtype, &self.session) {
                 Ok(predicate) => predicate,
                 Err(error) => {
                     trace!(%expr, %error, "failed to construct stats rewrite predicate");
