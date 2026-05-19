@@ -750,7 +750,7 @@ impl<V: VTable> Matcher for V {
     /// downstream micro-benchmarks (`patches_lookup`, `chunk_array_builder`, ...).
     #[inline]
     fn matches_ref(array: &ArrayRef) -> bool {
-        array.dyn_array().as_any().is::<ArrayData<V>>()
+        array.0.data.as_any().is::<ArrayData<V>>()
     }
 
     /// Direct downcast — same fast path as [`Matcher::matches_ref`] but also produces
