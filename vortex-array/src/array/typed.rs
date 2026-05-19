@@ -13,7 +13,6 @@ use std::ops::DerefMut;
 use std::sync::Arc;
 
 use vortex_error::VortexResult;
-use vortex_session::VortexSession;
 
 use crate::ArrayRef;
 use crate::ArraySlots;
@@ -23,7 +22,6 @@ use crate::LEGACY_SESSION;
 use crate::VortexSessionExecute;
 use crate::array::ArrayId;
 use crate::array::ArrayView;
-use crate::array::ParentRef;
 use crate::array::VTable;
 use crate::dtype::DType;
 use crate::stats::ArrayStats;
@@ -80,25 +78,6 @@ impl<V: VTable> ArrayParts<V> {
     /// inputs.
     pub fn into_array(self) -> ArrayRef {
         unsafe { Array::<V>::from_parts_unchecked(self).into_array() }
-    }
-
-    /// Optimize the parts directly, without ever requiring an [`ArrayRef`].
-    ///
-    /// Builds a [`ParentRef`] borrowing `self` and runs the parent-reduce dispatch
-    /// chain on it. If a child rule fires before materialization the wrapper
-    /// allocation is skipped entirely; otherwise the parts are materialized and run
-    /// through the full optimizer.
-    ///
-    /// This is the entry point that lets construction-side callers hand a
-    /// stack-allocated array over to the optimizer without first paying for
-    /// `Arc<ArrayInner<_>>`.
-    pub fn optimize(self) -> VortexResult<ArrayRef> {
-        ParentRef::from_parts(&self).optimize()
-    }
-
-    /// Same as [`Self::optimize`] but also consults session-registered kernels.
-    pub fn optimize_ctx(self, session: &VortexSession) -> VortexResult<ArrayRef> {
-        ParentRef::from_parts(&self).optimize_ctx(session)
     }
 }
 

@@ -254,12 +254,14 @@ impl ArrayRef {
 
     /// Wraps the array in a [`FilterArray`] such that it is logically filtered by the given mask.
     pub fn filter(&self, mask: Mask) -> VortexResult<ArrayRef> {
-        FilterArray::try_new_parts(self.clone(), mask)?.optimize()
+        let parts = FilterArray::try_new_parts(self.clone(), mask)?;
+        ParentRef::from_parts(&parts).optimize()
     }
 
     /// Wraps the array in a [`DictArray`] such that it is logically taken by the given indices.
     pub fn take(&self, indices: ArrayRef) -> VortexResult<ArrayRef> {
-        DictArray::try_new_parts(indices, self.clone())?.optimize()
+        let parts = DictArray::try_new_parts(indices, self.clone())?;
+        ParentRef::from_parts(&parts).optimize()
     }
 
     /// Fetch the scalar at the given index.
