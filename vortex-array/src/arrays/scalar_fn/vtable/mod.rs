@@ -241,8 +241,24 @@ impl<F: scalar_fn::ScalarFnVTable> ExactScalarFn<F> {
 impl<F: scalar_fn::ScalarFnVTable> Matcher for ExactScalarFn<F> {
     type Match<'a> = ScalarFnArrayView<'a, F>;
 
+    /// Skip the `ArrayView` + `ScalarFnArrayView` construction that the default
+    /// `try_match(...).is_some()` would do. Two cheap downcasts suffice: encoding
+    /// id, then scalar function id.
+    fn matches(parent: &ParentRef<'_>) -> bool {
+        parent
+            .typed_data::<ScalarFn>()
+            .is_some_and(|data| data.scalar_fn().is::<F>())
+    }
+
     fn try_match<'a>(parent: &'a ParentRef<'_>) -> Option<Self::Match<'a>> {
         Self::from_view(parent.as_opt::<ScalarFn>()?)
+    }
+
+    /// Heap-side mirror of [`Self::matches`], same reasoning.
+    fn matches_ref(array: &ArrayRef) -> bool {
+        array
+            .as_typed::<ScalarFn>()
+            .is_some_and(|view| view.data().scalar_fn().is::<F>())
     }
 
     fn try_match_ref(array: &ArrayRef) -> Option<Self::Match<'_>> {

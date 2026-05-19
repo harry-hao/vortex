@@ -89,25 +89,26 @@ impl Array<Slice> {
 
     /// Constructs a new `SliceArray`.
     pub fn new(child: ArrayRef, range: Range<usize>) -> Self {
-        unsafe { Array::from_parts_unchecked(Self::new_parts(child, range)) }
+        let len = range.len();
+        let dtype = child.dtype().clone();
+        let data = SliceData::new(range);
+        unsafe {
+            Array::from_parts_unchecked(
+                ArrayParts::new(Slice, dtype, len, data).with_slots(smallvec![Some(child)]),
+            )
+        }
     }
 
     /// Builds the [`ArrayParts<Slice>`] for a slice. The parts can then be
     /// optimized through [`ParentRef::optimize`](crate::array::ParentRef::optimize)
     /// or materialized directly with [`ArrayParts::into_array`].
-    pub fn try_new_parts(child: ArrayRef, range: Range<usize>) -> VortexResult<ArrayParts<Slice>> {
+    pub(crate) fn try_new_parts(
+        child: ArrayRef,
+        range: Range<usize>,
+    ) -> VortexResult<ArrayParts<Slice>> {
         let len = range.len();
         let dtype = child.dtype().clone();
         let data = SliceData::try_new(child.len(), range)?;
         Ok(ArrayParts::new(Slice, dtype, len, data).with_slots(smallvec![Some(child)]))
-    }
-
-    /// Builds the [`ArrayParts<Slice>`] without bounds-checking the range. See
-    /// [`Self::try_new_parts`] for the checked variant.
-    pub fn new_parts(child: ArrayRef, range: Range<usize>) -> ArrayParts<Slice> {
-        let len = range.len();
-        let dtype = child.dtype().clone();
-        let data = SliceData::new(range);
-        ArrayParts::new(Slice, dtype, len, data).with_slots(smallvec![Some(child)])
     }
 }

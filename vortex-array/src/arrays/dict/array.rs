@@ -239,7 +239,10 @@ impl Array<Dict> {
     /// Build the [`ArrayParts<Dict>`]. The parts can then be optimized through
     /// [`ParentRef::optimize`](crate::array::ParentRef::optimize) or materialized
     /// directly with [`ArrayParts::into_array`].
-    pub fn try_new_parts(codes: ArrayRef, values: ArrayRef) -> VortexResult<ArrayParts<Dict>> {
+    pub(crate) fn try_new_parts(
+        codes: ArrayRef,
+        values: ArrayRef,
+    ) -> VortexResult<ArrayParts<Dict>> {
         let dtype = values
             .dtype()
             .union_nullability(codes.dtype().nullability());

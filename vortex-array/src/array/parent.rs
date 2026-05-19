@@ -19,8 +19,6 @@ use std::sync::OnceLock;
 
 use vortex_error::VortexExpect;
 use vortex_error::VortexResult;
-use vortex_session::SessionExt;
-use vortex_session::VortexSession;
 
 use crate::ArrayRef;
 use crate::array::ArrayData;
@@ -32,7 +30,6 @@ use crate::array::VTable;
 use crate::dtype::DType;
 use crate::matcher::Matcher;
 use crate::optimizer::ArrayOptimizer;
-use crate::optimizer::kernels::ArrayKernels;
 
 /// A parent array, possibly stack-allocated, used by the `reduce_parent` dispatch chain.
 ///
@@ -57,7 +54,7 @@ pub struct ParentRef<'a> {
 ///
 /// Carries `&dyn Any` rather than `&V`/`&V::TypedArrayData` so [`ParentRef`] is not
 /// itself generic over `V`. The `+ Send + Sync` bound mirrors the bounds on
-/// [`VTable`](crate::array::VTable) and `V::TypedArrayData`, keeping [`ParentRef`]
+/// [`VTable`](array::VTable) and `V::TypedArrayData`, keeping [`ParentRef`]
 /// and the [`ArrayView`] built on top of it `Send + Sync`.
 type AnyRef<'a> = &'a (dyn Any + Send + Sync);
 
@@ -132,53 +129,15 @@ impl<'a> ParentRef<'a> {
     /// full optimizer is run on it so legacy rules whose matchers still require an
     /// [`ArrayView`] also get a chance to fire.
     pub fn optimize(self) -> VortexResult<ArrayRef> {
-        match self.try_reduce_parent(None)? {
-            Some(reduced) => Ok(reduced),
-            None => self.into_array_ref().optimize(),
-        }
-    }
-
-    /// Same as [`Self::optimize`] but also consults [`ArrayKernels`] from `session`.
-    pub fn optimize_ctx(self, session: &VortexSession) -> VortexResult<ArrayRef> {
-        match self.try_reduce_parent(Some(session))? {
-            Some(reduced) => Ok(reduced),
-            None => self.into_array_ref().optimize_ctx(session),
-        }
-    }
-
-    fn try_reduce_parent(&self, session: Option<&VortexSession>) -> VortexResult<Option<ArrayRef>> {
-        let kernels = session.and_then(|s| s.get_opt::<ArrayKernels>());
-
         for (slot_idx, slot) in self.slots.iter().enumerate() {
             let Some(child) = slot else { continue };
 
-            // Session kernels take precedence over static `PARENT_RULES`, matching
-            // the existing optimizer's ordering.
-            if let Some(kernels) = &kernels
-                && let Some(plugins) =
-                    kernels.find_reduce_parent(self.encoding_id, child.encoding_id())
-            {
-                for plugin in plugins.as_ref() {
-                    if let Some(reduced) = plugin(child, self, slot_idx)? {
-                        return match session {
-                            Some(s) => reduced.optimize_ctx(s),
-                            None => reduced.optimize(),
-                        }
-                        .map(Some);
-                    }
-                }
-            }
-
-            if let Some(reduced) = child.reduce_parent(self, slot_idx)? {
-                return match session {
-                    Some(s) => reduced.optimize_ctx(s),
-                    None => reduced.optimize(),
-                }
-                .map(Some);
+            if let Some(reduced) = child.reduce_parent(&self, slot_idx)? {
+                return reduced.optimize();
             }
         }
 
-        Ok(None)
+        Ok(self.into_array_ref())
     }
 
     /// Returns the encoding id of the parent.
@@ -271,7 +230,7 @@ impl<'a> ParentRef<'a> {
 
     /// Does the parent match the given matcher.
     ///
-    /// Mirrors [`ArrayRef::is`](crate::ArrayRef::is) for the parent-side dispatch
+    /// Mirrors [`ArrayRef::is`](ArrayRef::is) for the parent-side dispatch
     /// chain. Routes through [`Matcher::matches`] so matchers that can answer with
     /// a cheap encoding-id check don't force a downcast.
     pub fn is<M: Matcher>(&self) -> bool {
@@ -280,7 +239,7 @@ impl<'a> ParentRef<'a> {
 
     /// Returns the parent downcast by the given matcher, or `None` if it doesn't match.
     ///
-    /// Mirrors [`ArrayRef::as_opt`](crate::ArrayRef::as_opt) for the parent-side
+    /// Mirrors [`ArrayRef::as_opt`](ArrayRef::as_opt) for the parent-side
     /// dispatch chain. The returned `Match` borrows from `self`, so stack-backed
     /// parents stay on the stack until a consumer reaches for
     /// [`ArrayView::array`].
@@ -290,7 +249,7 @@ impl<'a> ParentRef<'a> {
 
     /// Returns the parent downcast by the given matcher, panicking if it doesn't match.
     ///
-    /// Mirrors [`ArrayRef::as_`](crate::ArrayRef::as_).
+    /// Mirrors [`ArrayRef::as_`](ArrayRef::as_).
     pub fn as_<M: Matcher>(&self) -> M::Match<'_> {
         self.as_opt::<M>().vortex_expect("Failed to downcast")
     }
