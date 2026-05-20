@@ -90,7 +90,12 @@ impl VortexFile {
         self.footer
             .layout()
             // TODO(ngates): we may want to allow the user pass in a name here?
-            .new_reader("".into(), segment_source, &self.session)
+            .new_reader(
+                "".into(),
+                segment_source,
+                &self.session,
+                &Default::default(),
+            )
     }
 
     /// Create a [`DataSource`](vortex_scan::DataSource) from this file for scanning.

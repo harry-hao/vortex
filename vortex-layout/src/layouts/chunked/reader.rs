@@ -437,7 +437,12 @@ mod test {
     ) {
         let layout = nested_chunked_layout();
         let reader = layout
-            .new_reader("".into(), Arc::new(TestSegments::default()), &SESSION)
+            .new_reader(
+                "".into(),
+                Arc::new(TestSegments::default()),
+                &SESSION,
+                &Default::default(),
+            )
             .unwrap();
 
         let splits = SplitBy::Layout
@@ -453,7 +458,7 @@ mod test {
     ) {
         block_on(|_h| async {
             let result = layout
-                .new_reader("".into(), segments, &SESSION)
+                .new_reader("".into(), segments, &SESSION, &Default::default())
                 .unwrap()
                 .projection_evaluation(
                     &(0..layout.row_count()),
