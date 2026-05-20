@@ -3960,6 +3960,16 @@ pub fn vortex_array::arrays::patched::PatchedData::array_hash<H: core::hash::Has
 
 pub struct vortex_array::arrays::patched::PatchedMetadata
 
+impl vortex_array::arrays::patched::PatchedMetadata
+
+pub fn vortex_array::arrays::patched::PatchedMetadata::chunk_offsets_ptype(&self) -> vortex_array::dtype::PType
+
+pub fn vortex_array::arrays::patched::PatchedMetadata::indices_ptype(&self) -> vortex_array::dtype::PType
+
+pub fn vortex_array::arrays::patched::PatchedMetadata::set_chunk_offsets_ptype(&mut self, vortex_array::dtype::PType)
+
+pub fn vortex_array::arrays::patched::PatchedMetadata::set_indices_ptype(&mut self, vortex_array::dtype::PType)
+
 impl core::clone::Clone for vortex_array::arrays::patched::PatchedMetadata
 
 pub fn vortex_array::arrays::patched::PatchedMetadata::clone(&self) -> vortex_array::arrays::patched::PatchedMetadata
@@ -3980,9 +3990,9 @@ pub fn vortex_array::arrays::patched::PatchedMetadata::encoded_len(&self) -> usi
 
 pub struct vortex_array::arrays::patched::PatchedSlots
 
-pub vortex_array::arrays::patched::PatchedSlots::inner: vortex_array::ArrayRef
+pub vortex_array::arrays::patched::PatchedSlots::chunk_offsets: vortex_array::ArrayRef
 
-pub vortex_array::arrays::patched::PatchedSlots::lane_offsets: vortex_array::ArrayRef
+pub vortex_array::arrays::patched::PatchedSlots::inner: vortex_array::ArrayRef
 
 pub vortex_array::arrays::patched::PatchedSlots::patch_indices: vortex_array::ArrayRef
 
@@ -3990,11 +4000,11 @@ pub vortex_array::arrays::patched::PatchedSlots::patch_values: vortex_array::Arr
 
 impl vortex_array::arrays::patched::PatchedSlots
 
+pub const vortex_array::arrays::patched::PatchedSlots::CHUNK_OFFSETS: usize
+
 pub const vortex_array::arrays::patched::PatchedSlots::COUNT: usize
 
 pub const vortex_array::arrays::patched::PatchedSlots::INNER: usize
-
-pub const vortex_array::arrays::patched::PatchedSlots::LANE_OFFSETS: usize
 
 pub const vortex_array::arrays::patched::PatchedSlots::NAMES: [&'static str; 4]
 
@@ -4008,9 +4018,9 @@ pub fn vortex_array::arrays::patched::PatchedSlots::into_slots(self) -> vortex_a
 
 pub struct vortex_array::arrays::patched::PatchedSlotsView<'a>
 
-pub vortex_array::arrays::patched::PatchedSlotsView::inner: &'a vortex_array::ArrayRef
+pub vortex_array::arrays::patched::PatchedSlotsView::chunk_offsets: &'a vortex_array::ArrayRef
 
-pub vortex_array::arrays::patched::PatchedSlotsView::lane_offsets: &'a vortex_array::ArrayRef
+pub vortex_array::arrays::patched::PatchedSlotsView::inner: &'a vortex_array::ArrayRef
 
 pub vortex_array::arrays::patched::PatchedSlotsView::patch_indices: &'a vortex_array::ArrayRef
 
@@ -4034,29 +4044,29 @@ impl<'a> core::marker::Copy for vortex_array::arrays::patched::PatchedSlotsView<
 
 pub trait vortex_array::arrays::patched::PatchedArrayExt: vortex_array::arrays::patched::PatchedArraySlotsExt
 
-pub fn vortex_array::arrays::patched::PatchedArrayExt::lane_range(&self, usize, usize) -> vortex_error::VortexResult<core::ops::range::Range<usize>>
-
 pub fn vortex_array::arrays::patched::PatchedArrayExt::n_lanes(&self) -> usize
 
 pub fn vortex_array::arrays::patched::PatchedArrayExt::offset(&self) -> usize
 
-pub fn vortex_array::arrays::patched::PatchedArrayExt::slice_chunks(&self, core::ops::range::Range<usize>) -> vortex_error::VortexResult<vortex_array::Array<vortex_array::arrays::patched::Patched>>
+pub fn vortex_array::arrays::patched::PatchedArrayExt::offset_within_chunk(&self) -> usize
+
+pub fn vortex_array::arrays::patched::PatchedArrayExt::patches(&self) -> vortex_array::patches::Patches
 
 impl<T: vortex_array::TypedArrayRef<vortex_array::arrays::patched::Patched>> vortex_array::arrays::patched::PatchedArrayExt for T
-
-pub fn T::lane_range(&self, usize, usize) -> vortex_error::VortexResult<core::ops::range::Range<usize>>
 
 pub fn T::n_lanes(&self) -> usize
 
 pub fn T::offset(&self) -> usize
 
-pub fn T::slice_chunks(&self, core::ops::range::Range<usize>) -> vortex_error::VortexResult<vortex_array::Array<vortex_array::arrays::patched::Patched>>
+pub fn T::offset_within_chunk(&self) -> usize
+
+pub fn T::patches(&self) -> vortex_array::patches::Patches
 
 pub trait vortex_array::arrays::patched::PatchedArraySlotsExt: vortex_array::TypedArrayRef<vortex_array::arrays::patched::Patched>
 
-pub fn vortex_array::arrays::patched::PatchedArraySlotsExt::inner(&self) -> &vortex_array::ArrayRef
+pub fn vortex_array::arrays::patched::PatchedArraySlotsExt::chunk_offsets(&self) -> &vortex_array::ArrayRef
 
-pub fn vortex_array::arrays::patched::PatchedArraySlotsExt::lane_offsets(&self) -> &vortex_array::ArrayRef
+pub fn vortex_array::arrays::patched::PatchedArraySlotsExt::inner(&self) -> &vortex_array::ArrayRef
 
 pub fn vortex_array::arrays::patched::PatchedArraySlotsExt::patch_indices(&self) -> &vortex_array::ArrayRef
 
@@ -4066,9 +4076,9 @@ pub fn vortex_array::arrays::patched::PatchedArraySlotsExt::slots_view(&self) ->
 
 impl<T: vortex_array::TypedArrayRef<vortex_array::arrays::patched::Patched>> vortex_array::arrays::patched::PatchedArraySlotsExt for T
 
-pub fn T::inner(&self) -> &vortex_array::ArrayRef
+pub fn T::chunk_offsets(&self) -> &vortex_array::ArrayRef
 
-pub fn T::lane_offsets(&self) -> &vortex_array::ArrayRef
+pub fn T::inner(&self) -> &vortex_array::ArrayRef
 
 pub fn T::patch_indices(&self) -> &vortex_array::ArrayRef
 
