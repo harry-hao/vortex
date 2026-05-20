@@ -136,6 +136,26 @@ pub fn vortex_sparse::SparseMetadata::clear(&mut self)
 
 pub fn vortex_sparse::SparseMetadata::encoded_len(&self) -> usize
 
+pub struct vortex_sparse::SparsePatchedPlugin
+
+impl core::clone::Clone for vortex_sparse::SparsePatchedPlugin
+
+pub fn vortex_sparse::SparsePatchedPlugin::clone(&self) -> vortex_sparse::SparsePatchedPlugin
+
+impl core::fmt::Debug for vortex_sparse::SparsePatchedPlugin
+
+pub fn vortex_sparse::SparsePatchedPlugin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+
+impl vortex_array::array::plugin::ArrayPlugin for vortex_sparse::SparsePatchedPlugin
+
+pub fn vortex_sparse::SparsePatchedPlugin::deserialize(&self, &vortex_array::dtype::DType, usize, &[u8], &[vortex_array::buffer::BufferHandle], &dyn vortex_array::serde::ArrayChildren, &vortex_session::VortexSession) -> vortex_error::VortexResult<vortex_array::array::erased::ArrayRef>
+
+pub fn vortex_sparse::SparsePatchedPlugin::id(&self) -> vortex_array::array::ArrayId
+
+pub fn vortex_sparse::SparsePatchedPlugin::is_supported_encoding(&self, &vortex_array::array::ArrayId) -> bool
+
+pub fn vortex_sparse::SparsePatchedPlugin::serialize(&self, &vortex_array::array::erased::ArrayRef, &vortex_session::VortexSession) -> vortex_error::VortexResult<core::option::Option<alloc::vec::Vec<u8>>>
+
 pub struct vortex_sparse::SparseSlots
 
 pub vortex_sparse::SparseSlots::patch_chunk_offsets: core::option::Option<vortex_array::array::erased::ArrayRef>

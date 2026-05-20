@@ -118,6 +118,7 @@ use vortex_fsst::FSST;
 use vortex_pco::Pco;
 use vortex_session::VortexSession;
 use vortex_sparse::Sparse;
+use vortex_sparse::SparsePatchedPlugin;
 use vortex_zigzag::ZigZag;
 pub use writer::*;
 
@@ -164,7 +165,6 @@ pub fn register_default_encodings(session: &VortexSession) {
         arrays.register(Dict);
         arrays.register(FSST);
         arrays.register(Pco);
-        arrays.register(Sparse);
         arrays.register(ZigZag);
         #[cfg(feature = "zstd")]
         arrays.register(vortex_zstd::Zstd);
@@ -172,6 +172,10 @@ pub fn register_default_encodings(session: &VortexSession) {
         arrays.register(vortex_zstd::ZstdBuffers);
         if use_experimental_patches() {
             arrays.register(Patched);
+            // Decode primitive Sparse arrays as a Patched array over a constant fill.
+            arrays.register(SparsePatchedPlugin);
+        } else {
+            arrays.register(Sparse);
         }
     }
 

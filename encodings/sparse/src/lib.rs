@@ -65,8 +65,11 @@ mod canonical;
 mod compute;
 mod kernel;
 mod ops;
+mod plugin;
 mod rules;
 mod slice;
+
+pub use plugin::SparsePatchedPlugin;
 
 /// A [`Sparse`]-encoded Vortex array.
 pub type SparseArray = Array<Sparse>;
