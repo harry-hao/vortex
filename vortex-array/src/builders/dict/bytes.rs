@@ -16,6 +16,7 @@ use vortex_error::VortexExpect;
 use vortex_error::VortexResult;
 use vortex_error::vortex_panic;
 use vortex_mask::AllOr;
+use vortex_mask::Mask;
 use vortex_utils::aliases::hash_map::DefaultHashBuilder;
 use vortex_utils::aliases::hash_map::HashTable;
 use vortex_utils::aliases::hash_map::HashTableEntry;
@@ -130,107 +131,25 @@ impl<Code: UnsignedPType> BytesDictBuilder<Code> {
         }
     }
 
-    #[expect(clippy::cognitive_complexity)]
-    fn encode_varbin(
+    /// Encode a stream of value bytes against the dictionary, honoring the supplied validity mask.
+    ///
+    /// `values` must yield one slice per logical row in input order; the mask is applied here so
+    /// callers do not need to emit anything for null positions.
+    fn encode_iter<'a, I>(
         &mut self,
-        var_bin: ArrayView<VarBin>,
-        ctx: &mut ExecutionCtx,
-    ) -> VortexResult<PrimitiveArray> {
+        len: usize,
+        validity_mask: Mask,
+        values: I,
+    ) -> VortexResult<PrimitiveArray>
+    where
+        I: Iterator<Item = &'a [u8]>,
+    {
         let mut local_lookup = self.lookup.take().vortex_expect("Must have a lookup dict");
-        let mut codes: BufferMut<Code> = BufferMut::with_capacity(var_bin.len());
-
-        let offsets = var_bin.offsets().clone().execute::<PrimitiveArray>(ctx)?;
-        let bytes = var_bin.bytes();
-        let validity_mask = var_bin.validity()?.execute_mask(var_bin.len(), ctx)?;
+        let mut codes: BufferMut<Code> = BufferMut::with_capacity(len);
 
         match validity_mask.bit_buffer() {
             AllOr::All => {
-                match_each_integer_ptype!(offsets.ptype(), |P| {
-                    let slice_offsets = offsets.as_slice::<P>();
-                    for w in slice_offsets.windows(2) {
-                        let start = w[0].as_();
-                        let end = w[1].as_();
-                        let Some(code) = self.encode_value(&mut local_lookup, &bytes[start..end])
-                        else {
-                            break;
-                        };
-                        // SAFETY: we reserved capacity in the buffer for `len` elements
-                        unsafe { codes.push_unchecked(code) }
-                    }
-                })
-            }
-            AllOr::None => {
-                self.views.push(BinaryView::default());
-                self.values_nulls.append_false();
-                unsafe {
-                    codes.push_n_unchecked(
-                        Code::from_usize(0).vortex_expect("must fit 0"),
-                        var_bin.len(),
-                    )
-                }
-            }
-            AllOr::Some(b) => {
-                match_each_integer_ptype!(offsets.ptype(), |P| {
-                    let slice_offsets = offsets.as_slice::<P>();
-                    for (w, valid) in slice_offsets.windows(2).zip_eq(b.iter()) {
-                        if !valid {
-                            let code = self.null_code.get_or_init(|| {
-                                let code = self.views.len();
-                                self.views.push(BinaryView::default());
-                                self.values_nulls.append_false();
-                                Code::from_usize(code).unwrap_or_else(|| {
-                                    vortex_panic!("{} has to fit into {}", code, Code::PTYPE)
-                                })
-                            });
-                            unsafe { codes.push_unchecked(*code) }
-                        } else {
-                            let start = w[0].as_();
-                            let end = w[1].as_();
-                            let Some(code) =
-                                self.encode_value(&mut local_lookup, &bytes[start..end])
-                            else {
-                                break;
-                            };
-                            // SAFETY: we reserved capacity in the buffer for `len` elements
-                            unsafe { codes.push_unchecked(code) }
-                        }
-                    }
-                })
-            }
-        }
-
-        // Restore lookup dictionary back into the struct
-        self.lookup = Some(local_lookup);
-
-        Ok(PrimitiveArray::new(codes, Validity::NonNullable))
-    }
-
-    fn encode_varbinview(
-        &mut self,
-        var_bin_view: ArrayView<VarBinView>,
-        ctx: &mut ExecutionCtx,
-    ) -> VortexResult<PrimitiveArray> {
-        let mut local_lookup = self.lookup.take().vortex_expect("Must have a lookup dict");
-        let mut codes: BufferMut<Code> = BufferMut::with_capacity(var_bin_view.len());
-
-        let views = var_bin_view.views();
-        let buffers = var_bin_view
-            .data_buffers()
-            .iter()
-            .map(|b| b.as_host())
-            .collect::<Vec<_>>();
-        let validity_mask = var_bin_view
-            .validity()?
-            .execute_mask(var_bin_view.len(), ctx)?;
-
-        match validity_mask.bit_buffer() {
-            AllOr::All => {
-                for view in views {
-                    let value = if view.is_inlined() {
-                        view.as_inlined().value()
-                    } else {
-                        &buffers[view.as_view().buffer_index as usize][view.as_view().as_range()]
-                    };
+                for value in values {
                     let Some(code) = self.encode_value(&mut local_lookup, value) else {
                         break;
                     };
@@ -242,14 +161,11 @@ impl<Code: UnsignedPType> BytesDictBuilder<Code> {
                 self.views.push(BinaryView::default());
                 self.values_nulls.append_false();
                 unsafe {
-                    codes.push_n_unchecked(
-                        Code::from_usize(0).vortex_expect("must fit 0"),
-                        var_bin_view.len(),
-                    )
+                    codes.push_n_unchecked(Code::from_usize(0).vortex_expect("must fit 0"), len)
                 }
             }
             AllOr::Some(b) => {
-                for (view, valid) in views.iter().zip_eq(b.iter()) {
+                for (value, valid) in values.zip_eq(b.iter()) {
                     if !valid {
                         let code = self.null_code.get_or_init(|| {
                             let code = self.views.len();
@@ -259,14 +175,9 @@ impl<Code: UnsignedPType> BytesDictBuilder<Code> {
                                 vortex_panic!("{} has to fit into {}", code, Code::PTYPE)
                             })
                         });
+                        // SAFETY: we reserved capacity in the buffer for `len` elements
                         unsafe { codes.push_unchecked(*code) }
                     } else {
-                        let value = if view.is_inlined() {
-                            view.as_inlined().value()
-                        } else {
-                            &buffers[view.as_view().buffer_index as usize]
-                                [view.as_view().as_range()]
-                        };
                         let Some(code) = self.encode_value(&mut local_lookup, value) else {
                             break;
                         };
@@ -281,6 +192,53 @@ impl<Code: UnsignedPType> BytesDictBuilder<Code> {
         self.lookup = Some(local_lookup);
 
         Ok(PrimitiveArray::new(codes, Validity::NonNullable))
+    }
+
+    fn encode_varbin(
+        &mut self,
+        var_bin: ArrayView<VarBin>,
+        ctx: &mut ExecutionCtx,
+    ) -> VortexResult<PrimitiveArray> {
+        let offsets = var_bin.offsets().clone().execute::<PrimitiveArray>(ctx)?;
+        let bytes = var_bin.bytes();
+        let validity_mask = var_bin.validity()?.execute_mask(var_bin.len(), ctx)?;
+        let len = var_bin.len();
+
+        match_each_integer_ptype!(offsets.ptype(), |P| {
+            let slice_offsets = offsets.as_slice::<P>();
+            let values = slice_offsets.windows(2).map(|w| {
+                let start: usize = w[0].as_();
+                let end: usize = w[1].as_();
+                &bytes[start..end]
+            });
+            self.encode_iter(len, validity_mask, values)
+        })
+    }
+
+    fn encode_varbinview(
+        &mut self,
+        var_bin_view: ArrayView<VarBinView>,
+        ctx: &mut ExecutionCtx,
+    ) -> VortexResult<PrimitiveArray> {
+        let validity_mask = var_bin_view
+            .validity()?
+            .execute_mask(var_bin_view.len(), ctx)?;
+        let len = var_bin_view.len();
+        let views = var_bin_view.views();
+        let buffers = var_bin_view
+            .data_buffers()
+            .iter()
+            .map(|b| b.as_host())
+            .collect::<Vec<_>>();
+
+        let values = views.iter().map(|view| {
+            if view.is_inlined() {
+                view.as_inlined().value()
+            } else {
+                &buffers[view.as_view().buffer_index as usize][view.as_view().as_range()]
+            }
+        });
+        self.encode_iter(len, validity_mask, values)
     }
 }
 
@@ -301,11 +259,8 @@ impl<Code: UnsignedPType> DictEncoder for BytesDictBuilder<Code> {
         } else {
             // NOTE(aduffy): it is very rare that this path would be taken, only e.g.
             //  if we're performing dictionary encoding downstream of some other compression.
-            let vbv_array = array.clone().execute::<VarBinViewArray>(ctx)?.into_array();
-            let varbinview = vbv_array
-                .as_opt::<VarBinView>()
-                .vortex_expect("Must be a VarBinView");
-            self.encode_varbinview(varbinview, ctx)
+            let vbv_array = array.clone().execute::<VarBinViewArray>(ctx)?;
+            self.encode_varbinview(vbv_array.as_view(), ctx)
         }
     }
 
