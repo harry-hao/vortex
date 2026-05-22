@@ -4,8 +4,8 @@
 use std::fmt::Display;
 use std::fmt::Formatter;
 
-use smallvec::smallvec;
 use num_traits::AsPrimitive;
+use smallvec::smallvec;
 use vortex_buffer::BitBuffer;
 use vortex_error::VortexExpect;
 use vortex_error::VortexResult;
