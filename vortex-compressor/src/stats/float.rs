@@ -6,7 +6,6 @@
 use std::hash::Hash;
 use std::marker::PhantomData;
 
-use cardinality_estimator::CardinalityEstimator;
 use itertools::Itertools;
 use num_traits::Float;
 use vortex_array::ExecutionCtx;
@@ -22,6 +21,7 @@ use vortex_error::vortex_panic;
 use vortex_mask::AllOr;
 
 use super::GenerateStatsOptions;
+use super::cardinality::CardinalityEstimator;
 
 /// Information about the distinct values in a float array.
 ///

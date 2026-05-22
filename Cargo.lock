@@ -9475,6 +9475,7 @@ version = "0.1.0"
 dependencies = [
  "cardinality-estimator",
  "codspeed-divan-compat",
+ "hyperloglogplus",
  "itertools 0.14.0",
  "num-traits",
  "parking_lot",

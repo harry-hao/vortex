@@ -5,7 +5,6 @@
 
 use std::hash::Hash;
 
-use cardinality_estimator::CardinalityEstimator;
 use num_traits::PrimInt;
 use vortex_array::ExecutionCtx;
 use vortex_array::arrays::PrimitiveArray;
@@ -22,6 +21,7 @@ use vortex_error::VortexResult;
 use vortex_mask::AllOr;
 
 use super::GenerateStatsOptions;
+use super::cardinality::CardinalityEstimator;
 
 /// Information about the distinct values in an integer array.
 ///

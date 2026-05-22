@@ -3,7 +3,6 @@
 
 //! String compression statistics.
 
-use cardinality_estimator::CardinalityEstimator;
 use vortex_array::ExecutionCtx;
 use vortex_array::arrays::VarBinViewArray;
 use vortex_error::VortexExpect;
@@ -11,6 +10,7 @@ use vortex_error::VortexResult;
 use vortex_error::vortex_err;
 
 use super::GenerateStatsOptions;
+use super::cardinality::CardinalityEstimator;
 
 /// Array of variable-length byte arrays, and relevant stats for compression.
 #[derive(Clone, Debug)]
