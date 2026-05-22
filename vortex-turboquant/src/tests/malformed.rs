@@ -55,6 +55,7 @@ fn decode_accepts_child_nullability_that_covers_struct_validity(
         bit_width: 1,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
     let norms =
         PrimitiveArray::new::<f32>(Buffer::copy_from([1.0]), Validity::from(norms_nullability))
@@ -93,6 +94,7 @@ fn decode_accepts_struct_mask_with_all_valid_children() -> VortexResult<()> {
         bit_width: 1,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
     let norms =
         PrimitiveArray::new::<f32>(Buffer::copy_from([1.0, 1.0, 1.0]), Validity::NonNullable)
@@ -127,6 +129,7 @@ fn decode_rejects_child_masks_that_disagree_with_struct_validity() -> VortexResu
         bit_width: 1,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
     let norms = PrimitiveArray::new::<f32>(
         Buffer::copy_from([1.0, 1.0, 1.0]),
@@ -165,6 +168,7 @@ fn decode_panics_on_codes_outside_centroid_table() {
         bit_width: 1,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
     let norms =
         PrimitiveArray::new::<f32>(Buffer::copy_from([1.0]), Validity::NonNullable).into_array();

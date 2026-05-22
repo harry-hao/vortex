@@ -15,6 +15,10 @@ pub(super) struct TQScalarFnMetadata {
     seed: u64,
     #[prost(uint32, tag = "3")]
     num_rounds: u32,
+    /// Default `false` (under prost3) matches the legacy "store norms" behavior, so older
+    /// serialized scalar-fn options without this field decode as `drop_norms = false`.
+    #[prost(bool, tag = "4")]
+    drop_norms: bool,
 }
 
 impl TQScalarFnMetadata {
@@ -23,6 +27,7 @@ impl TQScalarFnMetadata {
             bit_width: u32::from(config.bit_width()),
             seed: config.seed(),
             num_rounds: u32::from(config.num_rounds()),
+            drop_norms: config.drop_norms(),
         }
     }
 
@@ -32,7 +37,7 @@ impl TQScalarFnMetadata {
         let num_rounds = u8::try_from(self.num_rounds)
             .map_err(|_| vortex_err!("TurboQuant num_rounds does not fit u8"))?;
 
-        TurboQuantConfig::try_new(bit_width, self.seed, num_rounds)
+        TurboQuantConfig::try_new(bit_width, self.seed, num_rounds, self.drop_norms)
     }
 }
 

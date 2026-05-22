@@ -6,9 +6,11 @@
 use std::fmt;
 use std::fmt::Formatter;
 
+use num_traits::One;
 use vortex_array::ArrayRef;
 use vortex_array::ExecutionCtx;
 use vortex_array::IntoArray;
+use vortex_array::arrays::ConstantArray;
 use vortex_array::arrays::Extension;
 use vortex_array::arrays::ExtensionArray;
 use vortex_array::arrays::FixedSizeListArray;
@@ -16,8 +18,12 @@ use vortex_array::arrays::ScalarFnArray;
 use vortex_array::arrays::extension::ExtensionArrayExt;
 use vortex_array::arrays::scalar_fn::ScalarFnArrayExt;
 use vortex_array::dtype::DType;
+use vortex_array::dtype::Nullability;
+use vortex_array::dtype::PType;
 use vortex_array::dtype::extension::ExtDType;
 use vortex_array::expr::Expression;
+use vortex_array::match_each_float_ptype;
+use vortex_array::scalar::Scalar;
 use vortex_array::scalar_fn::Arity;
 use vortex_array::scalar_fn::ChildName;
 use vortex_array::scalar_fn::ExecutionArgs;
@@ -133,6 +139,7 @@ impl ScalarFnVTable for TQEncode {
             bit_width: options.bit_width(),
             seed: options.seed(),
             num_rounds: options.num_rounds(),
+            drop_norms: options.drop_norms(),
         };
         let storage_dtype = tq_storage_dtype(&metadata, input_dtype.nullability())?;
         let ext_dtype = ExtDType::<TurboQuant>::try_new(metadata, storage_dtype)?.erased();
@@ -168,9 +175,11 @@ impl ScalarFnVTable for TQEncode {
 
 /// Lossily encode a `Vector` extension array into a `TurboQuant` extension array.
 ///
-/// Valid rows are normalized internally before SORF transform and scalar quantization. The original
-/// row norms are stored explicitly, and original vector nulls are preserved on the storage struct
-/// and both row-aligned child arrays.
+/// Valid rows are normalized internally before SORF transform and scalar quantization. When
+/// `config.drop_norms()` is `false`, the per-row L2 norms are stored alongside the quantized
+/// codes; when `true`, the stored `norms` child is a [`ConstantArray`] of `1.0` and the encoded
+/// array no longer carries the original magnitudes. Original vector nulls are preserved on the
+/// storage struct and both row-aligned child arrays in either case.
 pub(crate) fn encode_vector(
     input: ArrayRef,
     config: &TurboQuantConfig,
@@ -192,11 +201,12 @@ pub(crate) fn encode_vector(
     );
     let padded_dim = tq_padded_dim(dimensions)?;
 
+    let row_nullability = input.dtype().nullability();
     let vector_validity = input.validity()?;
 
     let l2_denorm = tq_normalize_as_l2_denorm(input, ctx)?;
     let normalized = l2_denorm.child_at(0).clone();
-    let norms = l2_denorm.child_at(1).clone();
+    let computed_norms = l2_denorm.child_at(1).clone();
 
     let normalized_ext = normalized
         .as_opt::<Extension>()
@@ -211,14 +221,39 @@ pub(crate) fn encode_vector(
     };
     let codes = build_codes_child(num_vectors, core, vector_validity.clone())?;
 
+    let norms = if config.drop_norms() {
+        build_constant_norms(element_ptype, row_nullability, num_vectors)
+    } else {
+        computed_norms
+    };
+
     let metadata = TurboQuantMetadata {
         element_ptype,
         dimensions,
         bit_width: config.bit_width(),
         seed: config.seed(),
         num_rounds: config.num_rounds(),
+        drop_norms: config.drop_norms(),
     };
     let storage = build_storage(norms, codes, num_vectors, vector_validity)?;
 
     Ok(ExtensionArray::try_new_from_vtable(TurboQuant, metadata, storage)?.into_array())
+}
+
+/// Build the placeholder `norms` child used when `TurboQuantConfig::drop_norms()` is `true`.
+///
+/// The result is a [`ConstantArray`] of `1.0` whose logical dtype matches the
+/// `Primitive<element_ptype, row_nullability>` field declared by [`tq_storage_dtype`].
+fn build_constant_norms(
+    element_ptype: PType,
+    row_nullability: Nullability,
+    num_vectors: usize,
+) -> ArrayRef {
+    match_each_float_ptype!(element_ptype, |T| {
+        ConstantArray::new(
+            Scalar::primitive::<T>(T::one(), row_nullability),
+            num_vectors,
+        )
+        .into_array()
+    })
 }

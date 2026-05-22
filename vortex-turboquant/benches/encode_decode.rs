@@ -118,7 +118,7 @@ fn decode(encoded: ArrayRef, ctx: &mut ExecutionCtx) -> ArrayRef {
 
 fn config() -> TurboQuantConfig {
     // 4 bits, 4 SORF rounds, fixed seed: representative defaults from the test fixtures.
-    TurboQuantConfig::try_new(4, 0xDEADBEEF, 4).unwrap()
+    TurboQuantConfig::try_new(4, 0xDEADBEEF, 4, false).unwrap()
 }
 
 #[divan::bench(args = MASK_SHAPES)]

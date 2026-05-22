@@ -33,6 +33,8 @@ struct MetadataWire {
     seed: u64,
     #[prost(uint32, tag = "5")]
     num_rounds: u32,
+    #[prost(bool, tag = "6")]
+    drop_norms: bool,
 }
 
 fn tq_storage_dtype(
@@ -58,22 +60,85 @@ fn tq_storage_dtype(
 }
 
 #[rstest]
-#[case::f16(PType::F16)]
-#[case::f32(PType::F32)]
-#[case::f64(PType::F64)]
-fn metadata_serialization_roundtrips(#[case] element_ptype: PType) -> VortexResult<()> {
+#[case::f16_keep(PType::F16, false)]
+#[case::f32_keep(PType::F32, false)]
+#[case::f64_keep(PType::F64, false)]
+#[case::f16_drop(PType::F16, true)]
+#[case::f32_drop(PType::F32, true)]
+#[case::f64_drop(PType::F64, true)]
+fn metadata_serialization_roundtrips(
+    #[case] element_ptype: PType,
+    #[case] drop_norms: bool,
+) -> VortexResult<()> {
     let metadata = TurboQuantMetadata {
         element_ptype,
         dimensions: 128,
         bit_width: 4,
         seed: 7,
         num_rounds: 3,
+        drop_norms,
     };
 
     let encoded = TurboQuant.serialize_metadata(&metadata)?;
     let decoded = TurboQuant.deserialize_metadata(&encoded)?;
 
     assert_eq!(decoded, metadata);
+    Ok(())
+}
+
+#[test]
+fn metadata_drop_norms_changes_dtype_identity() -> VortexResult<()> {
+    let keep = TurboQuantMetadata {
+        element_ptype: PType::F32,
+        dimensions: 128,
+        bit_width: 4,
+        seed: 7,
+        num_rounds: 3,
+        drop_norms: false,
+    };
+    let drop = TurboQuantMetadata {
+        drop_norms: true,
+        ..keep
+    };
+
+    let keep_dtype =
+        ExtDType::<TurboQuant>::try_new(keep, tq_storage_dtype(&keep, Nullability::Nullable)?)?;
+    let drop_dtype =
+        ExtDType::<TurboQuant>::try_new(drop, tq_storage_dtype(&drop, Nullability::Nullable)?)?;
+
+    assert_ne!(keep_dtype.metadata(), drop_dtype.metadata());
+    Ok(())
+}
+
+#[test]
+fn metadata_legacy_proto_without_drop_norms_decodes_as_keep() -> VortexResult<()> {
+    // Older writers without the `drop_norms` field. Prost3 implicit defaults treat the missing
+    // field as `false`, which is the "keep norms" / legacy behavior.
+    #[derive(Clone, PartialEq, Message)]
+    struct LegacyMetadataWire {
+        #[prost(enumeration = "PType", tag = "1")]
+        element_ptype: i32,
+        #[prost(uint32, tag = "2")]
+        dimensions: u32,
+        #[prost(uint32, tag = "3")]
+        bit_width: u32,
+        #[prost(uint64, tag = "4")]
+        seed: u64,
+        #[prost(uint32, tag = "5")]
+        num_rounds: u32,
+    }
+
+    let legacy_wire = LegacyMetadataWire {
+        element_ptype: PType::F32 as i32,
+        dimensions: 128,
+        bit_width: 4,
+        seed: 7,
+        num_rounds: 3,
+    };
+    let encoded = legacy_wire.encode_to_vec();
+
+    let decoded = TurboQuant.deserialize_metadata(&encoded)?;
+    assert!(!decoded.drop_norms);
     Ok(())
 }
 
@@ -85,6 +150,7 @@ fn metadata_serialization_uses_ptype_discriminants() -> VortexResult<()> {
         bit_width: 4,
         seed: 7,
         num_rounds: 3,
+        drop_norms: false,
     };
 
     let encoded = TurboQuant.serialize_metadata(&metadata)?;
@@ -103,11 +169,12 @@ fn metadata_display_matches_field_order() {
         bit_width: 4,
         seed: 7,
         num_rounds: 3,
+        drop_norms: false,
     };
 
     assert_eq!(
         metadata.to_string(),
-        "element_ptype: f32, dimensions: 128, bit_width: 4, seed: 7, num_rounds: 3"
+        "element_ptype: f32, dimensions: 128, bit_width: 4, seed: 7, num_rounds: 3, drop_norms: false"
     );
 }
 
@@ -119,6 +186,7 @@ fn dtype_validation_accepts_expected_storage() -> VortexResult<()> {
         bit_width: 2,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
 
     ExtDType::<TurboQuant>::try_new(
@@ -136,6 +204,7 @@ fn dtype_validation_accepts_nonnullable_storage() -> VortexResult<()> {
         bit_width: 2,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
 
     ExtDType::<TurboQuant>::try_new(
@@ -153,6 +222,7 @@ fn dtype_validation_rejects_malformed_storage() {
         bit_width: 2,
         seed: 42,
         num_rounds: 3,
+        drop_norms: false,
     };
     let storage = DType::Struct(
         StructFields::new(

@@ -21,15 +21,27 @@ pub struct TurboQuantConfig {
     bit_width: u8,
     seed: u64,
     num_rounds: u8,
+    drop_norms: bool,
 }
 
 impl TurboQuantConfig {
     /// Build a TurboQuant configuration.
     ///
+    /// When `drop_norms` is `true`, the encoder discards the per-row L2 norms and stores a
+    /// [`ConstantArray`](vortex_array::arrays::ConstantArray) of `1.0` in their place. Decoded
+    /// vectors are then unit-norm-ish regardless of the input magnitudes. This is only sound for
+    /// direction-only metrics such as cosine similarity. See the crate-level documentation for
+    /// the full set of ramifications.
+    ///
     /// # Errors
     ///
     /// Returns an error if `bit_width` is outside `1..=8` or `num_rounds` is zero.
-    pub fn try_new(bit_width: u8, seed: u64, num_rounds: u8) -> VortexResult<Self> {
+    pub fn try_new(
+        bit_width: u8,
+        seed: u64,
+        num_rounds: u8,
+        drop_norms: bool,
+    ) -> VortexResult<Self> {
         vortex_ensure!(
             (1..=MAX_BIT_WIDTH).contains(&bit_width),
             "TurboQuant bit_width must be 1-{MAX_BIT_WIDTH}, got {bit_width}",
@@ -43,6 +55,7 @@ impl TurboQuantConfig {
             bit_width,
             seed,
             num_rounds,
+            drop_norms,
         })
     }
 
@@ -60,15 +73,23 @@ impl TurboQuantConfig {
     pub fn num_rounds(&self) -> u8 {
         self.num_rounds
     }
+
+    /// Whether the encoder discards per-row L2 norms.
+    ///
+    /// See [`TurboQuantConfig::try_new`] for the full semantics.
+    pub fn drop_norms(&self) -> bool {
+        self.drop_norms
+    }
 }
 
 impl Default for TurboQuantConfig {
-    /// Defaults to 8 bits per coordinate, seed 42, and 3 SORF rounds.
+    /// Defaults to 8 bits per coordinate, seed 42, 3 SORF rounds, and `drop_norms = false`.
     fn default() -> Self {
         Self {
             bit_width: MAX_BIT_WIDTH,
             seed: 42,
             num_rounds: 3,
+            drop_norms: false,
         }
     }
 }
@@ -77,8 +98,8 @@ impl fmt::Display for TurboQuantConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "bit_width: {}, seed: {}, num_rounds: {}",
-            self.bit_width, self.seed, self.num_rounds
+            "bit_width: {}, seed: {}, num_rounds: {}, drop_norms: {}",
+            self.bit_width, self.seed, self.num_rounds, self.drop_norms
         )
     }
 }

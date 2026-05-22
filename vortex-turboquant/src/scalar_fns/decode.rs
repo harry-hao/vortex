@@ -154,7 +154,10 @@ impl ScalarFnVTable for TQDecode {
 /// Decode a `TurboQuant` extension array back into a `Vector` extension array.
 ///
 /// The decoded directions are inverse-transformed, truncated to the original dimension, and
-/// multiplied by the stored row norms. The conversion is lossy and does not roundtrip with
+/// multiplied by the stored row norms. When the array was encoded with
+/// [`TurboQuantConfig::drop_norms`](crate::TurboQuantConfig::drop_norms) set, the stored norms
+/// are all `1.0` and decoded magnitudes are meaningless: only the direction is recoverable
+/// (modulo quantization error). The conversion is lossy and does not roundtrip with
 /// [`TQEncode`](crate::TQEncode).
 pub(crate) fn decode_vector(input: ArrayRef, ctx: &mut ExecutionCtx) -> VortexResult<ArrayRef> {
     let parsed = parse_storage(input, ctx)?;

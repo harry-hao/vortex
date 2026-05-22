@@ -19,7 +19,7 @@ fn encode_decode_matches_old_turboquant_decode() -> VortexResult<()> {
     let session = test_session();
     let mut ctx = session.create_execution_ctx();
     let input = f32_vector_array(128, 2, 0.125, Validity::NonNullable)?;
-    let config = TurboQuantConfig::try_new(3, 42, 3)?;
+    let config = TurboQuantConfig::try_new(3, 42, 3, false)?;
 
     let new_encoded = execute_tq_encode(input.clone(), &config, &mut ctx)?;
     let new_decoded = execute_tq_decode(new_encoded, &mut ctx)?;

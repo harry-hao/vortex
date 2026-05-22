@@ -124,11 +124,13 @@ impl vortex_turboquant::TurboQuantConfig
 
 pub fn vortex_turboquant::TurboQuantConfig::bit_width(&self) -> u8
 
+pub fn vortex_turboquant::TurboQuantConfig::drop_norms(&self) -> bool
+
 pub fn vortex_turboquant::TurboQuantConfig::num_rounds(&self) -> u8
 
 pub fn vortex_turboquant::TurboQuantConfig::seed(&self) -> u64
 
-pub fn vortex_turboquant::TurboQuantConfig::try_new(u8, u64, u8) -> vortex_error::VortexResult<Self>
+pub fn vortex_turboquant::TurboQuantConfig::try_new(u8, u64, u8, bool) -> vortex_error::VortexResult<Self>
 
 impl core::clone::Clone for vortex_turboquant::TurboQuantConfig
 
@@ -163,6 +165,8 @@ pub struct vortex_turboquant::TurboQuantMetadata
 pub vortex_turboquant::TurboQuantMetadata::bit_width: u8
 
 pub vortex_turboquant::TurboQuantMetadata::dimensions: u32
+
+pub vortex_turboquant::TurboQuantMetadata::drop_norms: bool
 
 pub vortex_turboquant::TurboQuantMetadata::element_ptype: vortex_array::dtype::ptype::PType
 

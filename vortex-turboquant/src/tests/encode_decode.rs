@@ -4,6 +4,7 @@
 use rstest::rstest;
 use vortex_array::IntoArray;
 use vortex_array::VortexSessionExecute;
+use vortex_array::arrays::Constant;
 use vortex_array::arrays::ExtensionArray;
 use vortex_array::arrays::FixedSizeListArray;
 use vortex_array::arrays::PrimitiveArray;
@@ -35,7 +36,7 @@ use crate::vector::normalize::tq_normalize_as_l2_denorm;
 #[case::too_many_bits(9, 42, 3)]
 #[case::zero_rounds(2, 42, 0)]
 fn config_rejects_invalid_values(#[case] bit_width: u8, #[case] seed: u64, #[case] num_rounds: u8) {
-    assert!(TurboQuantConfig::try_new(bit_width, seed, num_rounds).is_err());
+    assert!(TurboQuantConfig::try_new(bit_width, seed, num_rounds, false).is_err());
 }
 
 #[test]
@@ -97,7 +98,7 @@ fn encode_stores_norms_and_struct_validity() -> VortexResult<()> {
     let validity = Validity::from_iter([true, false, true]);
     let input = f32_vector_array(128, 3, 0.25, validity)?;
 
-    let config = TurboQuantConfig::try_new(3, 1, 2)?;
+    let config = TurboQuantConfig::try_new(3, 1, 2, false)?;
     let encoded = execute_tq_encode(input, &config, &mut ctx)?;
     let storage = turboquant_storage(encoded, &mut ctx)?;
     let mask = storage.struct_validity().execute_mask(3, &mut ctx)?;
@@ -202,7 +203,7 @@ fn encode_decode_preserves_nulls_and_zero_norm_rows() -> VortexResult<()> {
 fn encode_decode_supports_non_f32_inputs(#[case] ptype: PType) -> VortexResult<()> {
     let session = test_session();
     let mut ctx = session.create_execution_ctx();
-    let config = TurboQuantConfig::try_new(3, 42, 3)?;
+    let config = TurboQuantConfig::try_new(3, 42, 3, false)?;
 
     match ptype {
         PType::F16 => {
@@ -236,7 +237,7 @@ fn decode_scales_by_stored_norms() -> VortexResult<()> {
     let mut ctx = session.create_execution_ctx();
     let base = f32_vector_array(128, 1, 0.5, Validity::NonNullable)?;
     let scaled = f32_vector_array(128, 1, 1.0, Validity::NonNullable)?;
-    let config = TurboQuantConfig::try_new(2, 99, 3)?;
+    let config = TurboQuantConfig::try_new(2, 99, 3, false)?;
 
     let base_values = vector_values_f32(
         execute_tq_decode(execute_tq_encode(base, &config, &mut ctx)?, &mut ctx)?,
@@ -249,6 +250,95 @@ fn decode_scales_by_stored_norms() -> VortexResult<()> {
 
     for (base, scaled) in base_values.iter().zip(scaled_values.iter()) {
         assert!((*scaled - 2.0 * *base).abs() < 1e-5);
+    }
+    Ok(())
+}
+
+#[test]
+fn encode_with_drop_norms_stores_constant_in_norms_field() -> VortexResult<()> {
+    let session = test_session();
+    let mut ctx = session.create_execution_ctx();
+    let input = f32_vector_array(128, 4, 0.5, Validity::from_iter([true, true, false, true]))?;
+    let config = TurboQuantConfig::try_new(4, 7, 3, true)?;
+
+    let encoded = execute_tq_encode(input, &config, &mut ctx)?;
+    let storage = turboquant_storage(encoded, &mut ctx)?;
+    let norms_field = storage.unmasked_field_by_name("norms")?.clone();
+
+    let constant_scalar = norms_field
+        .as_opt::<Constant>()
+        .map(|c| c.scalar().clone())
+        .expect("drop_norms = true should leave the norms field as a ConstantArray");
+    let one = constant_scalar
+        .as_primitive_opt()
+        .and_then(|p| p.as_::<f32>())
+        .expect("constant norms scalar must be a primitive f32");
+    assert!((one - 1.0).abs() < f32::EPSILON);
+    Ok(())
+}
+
+#[test]
+fn decode_with_drop_norms_yields_unit_norm_directions() -> VortexResult<()> {
+    let session = test_session();
+    let mut ctx = session.create_execution_ctx();
+    // Mix of magnitudes well away from 1.0 to confirm the magnitude is permanently lost.
+    let big = f32_vector_array(128, 2, 5.0, Validity::NonNullable)?;
+    let config = TurboQuantConfig::try_new(8, 17, 3, true)?;
+
+    let decoded = execute_tq_decode(execute_tq_encode(big, &config, &mut ctx)?, &mut ctx)?;
+    let values = vector_values_f32(decoded, &mut ctx)?;
+
+    for row in 0..2 {
+        let norm_sq: f32 = values[row * 128..(row + 1) * 128]
+            .iter()
+            .map(|v| v * v)
+            .sum();
+        // Quantization at 8 bits + SORF inverse keep us close to unit norm but not exactly.
+        assert!(
+            (norm_sq - 1.0).abs() < 0.05,
+            "row {row} norm^2 = {norm_sq}, expected ~1.0",
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn drop_norms_preserves_direction_for_pre_normalized_input() -> VortexResult<()> {
+    let session = test_session();
+    let mut ctx = session.create_execution_ctx();
+
+    // Pre-normalize a row so the two configs see the same direction.
+    let raw = (0..128)
+        .map(|i| (i as f32 - 63.5) * 0.1)
+        .collect::<Vec<_>>();
+    let norm = raw.iter().map(|v| v * v).sum::<f32>().sqrt();
+    let unit_values = raw.iter().map(|v| v / norm).collect::<Vec<_>>();
+    let unit_input = vector_array(128, &unit_values, Validity::NonNullable)?;
+    let scaled_input = vector_array(
+        128,
+        &raw.iter().map(|v| v * 3.5).collect::<Vec<_>>(),
+        Validity::NonNullable,
+    )?;
+
+    let keep = TurboQuantConfig::try_new(8, 1, 3, false)?;
+    let drop = TurboQuantConfig::try_new(8, 1, 3, true)?;
+
+    let keep_decoded = vector_values_f32(
+        execute_tq_decode(execute_tq_encode(unit_input, &keep, &mut ctx)?, &mut ctx)?,
+        &mut ctx,
+    )?;
+    let drop_decoded = vector_values_f32(
+        execute_tq_decode(execute_tq_encode(scaled_input, &drop, &mut ctx)?, &mut ctx)?,
+        &mut ctx,
+    )?;
+
+    // Both paths land on roughly the same unit direction, so cosine similarity between any
+    // query vector and the decoded row is preserved across the flag.
+    for (k, d) in keep_decoded.iter().zip(drop_decoded.iter()) {
+        assert!(
+            (k - d).abs() < 1e-4,
+            "direction mismatch: keep={k}, drop={d}",
+        );
     }
     Ok(())
 }

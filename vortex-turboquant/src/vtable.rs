@@ -43,6 +43,12 @@ pub struct TurboQuantMetadata {
     pub seed: u64,
     /// Number of sign-diagonal plus Walsh-Hadamard rounds in the SORF transform.
     pub num_rounds: u8,
+    /// When `true`, the encoder discarded the per-row L2 norms and stored a
+    /// [`ConstantArray`](vortex_array::arrays::ConstantArray) of `1.0` in the `norms` field.
+    /// Decoded vectors are then unit-norm-ish regardless of the input magnitudes, and downstream
+    /// consumers must treat the stored norms as authoritative only for direction-only metrics
+    /// such as cosine similarity.
+    pub drop_norms: bool,
 }
 
 impl ExtVTable for TurboQuant {
@@ -62,6 +68,7 @@ impl ExtVTable for TurboQuant {
             bit_width: u32::from(metadata.bit_width),
             seed: metadata.seed,
             num_rounds: u32::from(metadata.num_rounds),
+            drop_norms: metadata.drop_norms,
         };
 
         Ok(proto.encode_to_vec())
@@ -87,6 +94,7 @@ impl ExtVTable for TurboQuant {
             bit_width,
             seed: proto.seed,
             num_rounds,
+            drop_norms: proto.drop_norms,
         };
         validate_tq_metadata(&metadata)?;
 
@@ -118,6 +126,10 @@ struct TurboQuantMetadataProto {
     seed: u64,
     #[prost(uint32, tag = "5")]
     num_rounds: u32,
+    /// Default `false` (under prost3) matches the legacy "store norms" behavior, so older
+    /// serialized metadata without this field decodes as `drop_norms = false`.
+    #[prost(bool, tag = "6")]
+    drop_norms: bool,
 }
 
 /// Extract TurboQuant metadata from a dtype.
@@ -172,7 +184,13 @@ fn validate_tq_metadata(metadata: &TurboQuantMetadata) -> VortexResult<()> {
 
     tq_padded_dim(metadata.dimensions)?;
 
-    TurboQuantConfig::try_new(metadata.bit_width, metadata.seed, metadata.num_rounds).map(|_| ())
+    TurboQuantConfig::try_new(
+        metadata.bit_width,
+        metadata.seed,
+        metadata.num_rounds,
+        metadata.drop_norms,
+    )
+    .map(|_| ())
 }
 
 fn validate_tq_storage_dtype(metadata: &TurboQuantMetadata, dtype: &DType) -> VortexResult<()> {
@@ -226,8 +244,13 @@ impl fmt::Display for TurboQuantMetadata {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "element_ptype: {}, dimensions: {}, bit_width: {}, seed: {}, num_rounds: {}",
-            self.element_ptype, self.dimensions, self.bit_width, self.seed, self.num_rounds
+            "element_ptype: {}, dimensions: {}, bit_width: {}, seed: {}, num_rounds: {}, drop_norms: {}",
+            self.element_ptype,
+            self.dimensions,
+            self.bit_width,
+            self.seed,
+            self.num_rounds,
+            self.drop_norms,
         )
     }
 }

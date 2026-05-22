@@ -52,7 +52,7 @@ fn file_roundtrip_lazy_decode_scalar_fn_with_initialize_session() -> VortexResul
     let session = file_session(&runtime);
     let mut ctx = session.create_execution_ctx();
     let input = f32_vector_array(128, 2, 0.25, Validity::from_iter([true, false]))?;
-    let config = TurboQuantConfig::try_new(3, 42, 3)?;
+    let config = TurboQuantConfig::try_new(3, 42, 3, false)?;
     let encoded = execute_tq_encode(input, &config, &mut ctx)?;
     let decoded = TQDecode::try_new_array(encoded)?.into_array();
 

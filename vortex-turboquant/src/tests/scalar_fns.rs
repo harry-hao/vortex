@@ -20,20 +20,23 @@ use crate::vtable::tq_metadata;
 #[test]
 fn scalar_fn_ids_and_options_roundtrip() -> VortexResult<()> {
     let session = test_session();
-    let config = TurboQuantConfig::try_new(4, 7, 2)?;
 
     assert_eq!(TQEncode.id().as_ref(), "vortex.turboquant.encode");
     assert_eq!(TQDecode.id().as_ref(), "vortex.turboquant.decode");
 
-    let encode_metadata = TQEncode.serialize(&config)?.unwrap();
     let decode_metadata = TQDecode.serialize(&EmptyMetadata)?.unwrap();
-
-    assert_eq!(TQEncode.deserialize(&encode_metadata, &session)?, config);
     assert!(decode_metadata.is_empty());
     assert_eq!(
         TQDecode.deserialize(&decode_metadata, &session)?,
         EmptyMetadata
     );
+
+    for drop_norms in [false, true] {
+        let config = TurboQuantConfig::try_new(4, 7, 2, drop_norms)?;
+        let encode_metadata = TQEncode.serialize(&config)?.unwrap();
+        assert_eq!(TQEncode.deserialize(&encode_metadata, &session)?, config);
+    }
+
     Ok(())
 }
 
@@ -42,7 +45,7 @@ fn scalar_fn_arrays_encode_and_decode_vectors() -> VortexResult<()> {
     let session = test_session();
     let mut ctx = session.create_execution_ctx();
     let input = f32_vector_array(128, 2, 0.25, Validity::from_iter([true, false]))?;
-    let config = TurboQuantConfig::try_new(3, 42, 3)?;
+    let config = TurboQuantConfig::try_new(3, 42, 3, false)?;
 
     let encoded_lazy = TQEncode::try_new_array(input, &config)?;
     let encoded_metadata = tq_metadata(encoded_lazy.dtype())?;

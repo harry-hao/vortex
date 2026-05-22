@@ -36,6 +36,27 @@
 //! Stored norms are authoritative for future TurboQuant-aware scalar functions. Decoded quantized
 //! directions are not guaranteed to have unit norm after scalar quantization and inverse transform.
 //!
+//! # Magnitude-preserving vs direction-only encoding
+//!
+//! [`TurboQuantConfig`] exposes a `drop_norms` flag that is also carried on
+//! [`TurboQuantMetadata`], making the choice part of the extension dtype rather than just an
+//! encode-time option. When `drop_norms` is `false` (the default), the per-row L2 norms are
+//! stored as a primitive child and decode multiplies the inverse-transformed direction by the
+//! original magnitude. When `drop_norms` is `true`, the encoder still normalizes each valid row
+//! internally (the centroid table is only meaningful for unit-norm coordinates) but stores a
+//! [`ConstantArray`](vortex_array::arrays::ConstantArray) of `1.0` in the `norms` child instead.
+//! Decoded vectors are then unit-norm-ish regardless of the input magnitudes.
+//!
+//! Soundness summary:
+//!
+//! - **Sound** for cosine similarity and direction-only ANN ranking. Cosine is scale-invariant,
+//!   so the magnitude loss is invisible.
+//! - **Unsound** for L2 distance against non-normalized queries, inner product, and any
+//!   magnitude-sensitive aggregation.
+//! - The planned `L2Norm` and `cosine_similarity` scalar functions are expected to dispatch on
+//!   [`TurboQuantMetadata::drop_norms`] at planning time so direction-only TQ columns short-circuit
+//!   to a constant for `L2Norm` and skip the magnitude lookup entirely for cosine similarity.
+//!
 //! # Source map
 //!
 //! Implementation details are documented next to the code that owns them:
