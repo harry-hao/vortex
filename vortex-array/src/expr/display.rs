@@ -27,8 +27,10 @@ impl Display for DisplayTreeExpr<'_> {
                 .zip(child_names)
                 .map(|(child, name)| {
                     let child_tree = make_tree(child)?;
-                    Ok(Tree::new(format!("{}: {}", name, child_tree.root))
-                        .with_leaves(child_tree.leaves))
+                    Ok::<Tree<String>, std::fmt::Error>(
+                        Tree::new(format!("{}: {}", name, child_tree.root))
+                            .with_leaves(child_tree.leaves),
+                    )
                 })
                 .collect();
 
